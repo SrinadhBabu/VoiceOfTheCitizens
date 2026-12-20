@@ -24,7 +24,8 @@ class Checks {
   Council city=new Council();var a=new int[6];city.Tick(199,0,0,a);Check(city.Pending==-1,"small town");
   for(int j=0;j<500;j++){city.Tick(200,10,10,a);city.Reject();}
   Check(city.Approval==0&&city.Log.Count==6,"limit");
-  for(int j=0;j<500;j++){city.Tick(200,10,10,a);if(city.Pending>=0){city.Accept();a[city.Pending]=1;city.Tick(200,10,10,a);Array.Clear(a,0,6);}}
-  Check(city.Approval==100,"maximum");Console.WriteLine(checks+" checks passed, 640 scenarios plus long-run tests");
+  int peak=0;for(int j=0;j<500;j++){city.Tick(200,10,10,a);if(city.Pending>=0){city.Accept();a[city.Pending]=1;city.Tick(200,10,10,a);peak=Math.Max(peak,city.Approval);Array.Clear(a,0,6);}}
+  Check(peak==100,"maximum");Check(city.Approval==99,"one point lost after final facility closure");Console.WriteLine(checks+" checks passed, 640 scenarios plus long-run tests");
  }
 }
+

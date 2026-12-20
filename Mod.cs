@@ -3,7 +3,7 @@ using Game.Modding;
 using Unity.Entities;
 using UnityEngine;
 using B=Game.Buildings;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
 [assembly:System.Reflection.AssemblyTitle("Voice of the Citizens")]
 namespace CivicVoice {
 public sealed class Mod:IMod {
@@ -15,6 +15,8 @@ public partial class CouncilSystem:GameSystemBase {
  EntityQuery[] queries;
  EntityQuery city;
  readonly int[] counts=new int[6];
+ readonly int[] rates=new int[4];
+ static readonly Game.Simulation.TaxAreaType[] areas={Game.Simulation.TaxAreaType.Residential,Game.Simulation.TaxAreaType.Commercial,Game.Simulation.TaxAreaType.Industrial,Game.Simulation.TaxAreaType.Office};
  int ticks;
  EntityQuery CountOf(ComponentType tag){
   return GetEntityQuery(new EntityQueryDesc{
@@ -40,16 +42,24 @@ public partial class CouncilSystem:GameSystemBase {
   if(city.CalculateEntityCount()!=1){panel.State.Report="City data unavailable";return;}
   var p=EntityManager.GetComponentData<Game.City.Population>(city.GetSingletonEntity());
   for(int i=0;i<6;i++)counts[i]=queries[i].CalculateEntityCount();
+  if(p.m_Population<=0)return;
+  var cfg=World.GetExistingSystemManaged<Game.City.CityConfigurationSystem>();
+  if(cfg!=null)panel.State.Identify(cfg.cityName);
+  var tax=World.GetExistingSystemManaged<Game.Simulation.TaxSystem>();
   panel.State.Tick(p.m_Population,p.m_AverageHealth,p.m_AverageHappiness,counts);
+  if(tax!=null){
+   for(int i=0;i<4;i++)rates[i]=tax.GetTaxRate(areas[i]);
+   panel.State.TaxReview(rates);
+  }
  }
 }
 public sealed class Panel:MonoBehaviour {
- public readonly Council State=new Council();
+ public Council State=new Council();
  static readonly Color navy=C(13,29,45),slate=C(27,49,69),mint=C(85,230,196),muted=C(180,202,217),gold=C(255,204,114),white=C(244,250,255),rose=C(255,163,158);
  static Color C(int r,int g,int b){return new Color(r/255f,g/255f,b/255f,1);}
- static readonly string[] tabs={"Petition","Services","History"};
- bool open; int tab;
- Rect pos=new Rect(18,119,466,502);
+ static readonly string[] tabs={"Petition","Services","History","CityTalk","Opinion"};
+ bool open; int tab=3,page,confirm; float until;
+ Rect pos=new Rect(18,119,536,610);
  GUIStyle label,window;
  static void Fill(float x,float y,float w,float h,Color c){
   if(Event.current.type!=EventType.Repaint)return;
@@ -67,13 +77,13 @@ public sealed class Panel:MonoBehaviour {
   return GUI.Button(r,GUIContent.none,GUIStyle.none);
  }
  void OnGUI(){
-  if(label==null){label=new GUIStyle(GUI.skin.label){padding=new RectOffset(),alignment=TextAnchor.MiddleLeft,wordWrap=true};window=new GUIStyle(GUIStyle.none);}
+  if(label==null){label=new GUIStyle(GUI.skin.label){padding=new RectOffset(),alignment=TextAnchor.MiddleLeft,richText=false,wordWrap=true};window=new GUIStyle(GUIStyle.none);}
   var old=GUI.matrix;
   float scale=Mathf.Min(Screen.height/960f,Screen.width/1050f);
   GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
   try{
    bool active=State.Pending>=0;
-   if(Btn(16,68,193,40,active?(State.Accepted?"City hall   /   Pledged":"City hall   /   1 new"):"City hall   /   "+State.Approval+"%",navy,active?gold:white))open=!open;
+   if(Btn(16,68,240,40,"City hall   /   "+State.Approval+"%   /   "+State.Unread+" new",navy,active?gold:white))open=!open;
    Fill(16,68,5,40,active?gold:mint);
    if(!open)return;
    pos.x=Mathf.Clamp(pos.x,0,Screen.width/scale-pos.width);
@@ -83,20 +93,25 @@ public sealed class Panel:MonoBehaviour {
  }
  void Draw(int id){
   Council s=State;
-  Fill(0,0,466,502,navy);Fill(0,0,466,4,mint);
+  Fill(0,0,536,610,navy);Fill(0,0,536,4,mint);
   Text(22,16,380,"Voice of the Citizens",23,white,true,32);
-  if(Btn(410,16,36,32,"X",slate,muted))open=false;
-  Text(22,49,405,"ROUND "+s.Round+"     /     "+s.Population.ToString("N0")+" RESIDENTS",13,muted,true);
-  Fill(20,85,426,73,slate);
+  if(Btn(478,16,36,32,"X",slate,muted))open=false;
+  Text(22,49,493,Short(s.City)+"    /    "+s.Population.ToString("N0")+" residents    /    R"+s.Round,14,muted,true);
+  Fill(20,85,496,73,slate);
   Text(34,93,180,"Mayor approval",15,white,true);
-  Text(366,92,74,s.Approval+"%",19,mint,true);
-  Fill(34,128,395,8,navy);Fill(34,128,395*s.Approval/100f,8,mint);
-  for(int i=0;i<3;i++){
-   int x=20+i*142;
-   if(Btn(x,174,142,38,tabs[i],tab==i?slate:navy,tab==i?mint:muted))tab=i;
-   if(tab==i)Fill(x,210,142,2,mint);
+  Text(186,92,65,s.Approval+"%",19,mint,true);
+  Fill(34,128,210,8,navy);Fill(34,128,210*s.Approval/100f,8,mint);
+    Text(277,93,145,"Public trust",15,white,true);
+  Text(440,92,68,s.Trust+"%",19,gold,true);
+  Fill(277,128,215,8,navy);Fill(277,128,215*s.Trust/100f,8,gold);
+  for(int i=0;i<5;i++){
+   int x=20+i*99;
+   if(Btn(x,174,99,38,tabs[i],tab==i?slate:navy,tab==i?mint:muted)){tab=i;page=0;confirm=0;}
+   if(tab==i)Fill(x,210,99,2,mint);
   }
-  if(tab==1){
+  if(tab==3)Talk(s);
+  else if(tab==4)Opinion(s);
+  else if(tab==1){
    Text(23,220,285,"CITYWIDE COUNTS",13,muted,true);Text(310,220,145,"NOW  /  TARGET",13,muted,true);
    for(int i=0;i<6;i++){
     int y=249+31*i;bool ok=i==5?s.Counts[i]<=s.Target[i]:s.Counts[i]>=s.Target[i];
@@ -106,10 +121,10 @@ public sealed class Panel:MonoBehaviour {
    Text(23,435,418,"City health   "+s.Health+"       Happiness   "+s.Happiness,14,mint,true);
    Text(23,460,418,"Mod estimates only. Site counts do not measure capacity.",13,muted);
   }else if(tab==2){
-   Text(23,226,415,"THIS SESSION     /     "+s.Resolved+" COMPLETED",14,mint,true);
+   Text(23,226,415,"COUNCIL RECORD     /     "+s.Resolved+" COMPLETED",14,mint,true);
    if(s.Log.Count==0)Text(23,266,410,"Resolved petitions will appear here.",16,white);
    for(int i=0;i<s.Log.Count;i++)Text(23,259+i*33,422,s.Log[i],14,white,false,32);
-   Text(23,461,420,"Approval and decisions reset when you reload.",14,muted);
+   Text(23,461,420,"Use Opinion to save or restore this council record.",14,muted);
   }else if(s.Pending<0){
    Text(23,233,415,s.Report,20,white,true,42);
    Text(23,288,412,"Reviews run every 4,096 simulation updates. See Services to compare city counts with the mod's targets.",16,muted,false,88);
@@ -127,14 +142,60 @@ public sealed class Panel:MonoBehaviour {
     Text(23,452,422,"Kept  +6      Missed  -6      Checked each round",14,muted);
    }else{
     if(Btn(22,407,137,42,"Accept",mint,navy))s.Accept();
-    if(!s.Deferred){if(Btn(166,407,135,42,"Delay +8",slate,white))s.Later();}
-    else Text(174,415,120,"Extended",15,muted);
+    if(!s.Deferred&&s.CanDelay){if(Btn(166,407,135,42,"Delay +8",slate,white))s.Later();}
+    else Text(174,415,120,s.Deferred?"Extended":"Locked",15,muted);
     if(Btn(308,407,136,42,"Decline",slate,rose))s.Reject();
     Text(23,460,425,"Kept  +6     Missed  -6     Declined  -3     Expired  -2",14,muted);
    }
   }
+  Fill(20,520,496,1,slate);
+  Text(23,530,151,s.Mood,16,s.Approval<50?rose:mint,true);
+  Text(185,530,325,s.Approval<30?"Protest   /   Immediate petitions, no delay":s.Trust<35?"Low trust   /   16 rounds, delay locked":s.Trust>=75?"High trust   /   28 rounds per petition":"Standard   /   24 rounds per petition",14,white,true);
+  if(tab!=0&&s.Pending>=0){
+   if(Btn(20,565,496,33,(s.Accepted?"Pledged":"Petition")+"   /   "+s.Titles[s.Pending]+"   /   "+s.Remaining+" rounds",slate,gold,14))tab=0;
+  }else Text(23,566,485,"Kept promise  +10 trust     /     Broken promise  -16 trust",14,muted);
   GUI.DragWindow(new Rect(0,0,399,78));
  }
+ static string Short(string name){
+  var text=new System.Globalization.StringInfo(name);
+  return text.LengthInTextElements>19?text.SubstringByTextElements(0,18)+"...":name;
+ }
+ void Talk(Council s){
+  int pages=System.Math.Max(1,(s.Feed.Count+2)/3);
+  page=Mathf.Clamp(page,0,pages-1);
+  if(page==0)s.Unread=0;
+  Text(22,218,310,"CITYTALK    /    Community voices",14,mint,true);
+  if(Btn(386,218,33,26,"<",slate,white))page=Mathf.Max(0,page-1);
+  Text(429,218,50,(page+1)+" / "+pages,13,muted);
+  if(Btn(482,218,33,26,">",slate,white))page=Mathf.Min(pages-1,page+1);
+  for(int i=0;i<3&&3*page+i<s.Feed.Count;i++){
+   Message p=s.Feed[3*page+i];int y=251+88*i;
+   Color accent=p.Tone==0?muted:p.Tone>0?mint:rose;
+   Fill(20,y,496,82,slate);Fill(20,y,4,82,accent);
+   Text(35,y+3,402,p.Group+"    /    "+Short(s.City),14,accent,true);
+   Text(452,y+3,60,"R"+p.Turn,13,muted);
+   Text(35,y+29,470,p.Body,15,white,false,47);
+  }
+ }
+ void Opinion(Council s){
+  Text(22,220,480,"APPROVAL   /   Last 24 reviews",14,mint,true);
+  Fill(20,250,496,74,slate);
+  for(int i=0;i<s.Trend.Count;i++){
+   int score=s.Trend[i];float h=1+score*.6f;
+   Fill(30+i*20,318-h,15,h,score<50?rose:mint);
+  }
+  Text(22,327,490,"Promises kept   "+s.Kept+"       Broken   "+s.Broken+"       Protests below 30%",14,white,true);
+  for(int i=0;i<4;i++)Text(22+i%2*245,357+i/2*25,238,Council.TaxNames[i]+" tax    "+s.Rates[i]+"%",14,muted);
+  if(Time.unscaledTime>until)confirm=0;
+  if(Btn(20,418,240,38,confirm==1?"Confirm overwrite":"Save council record",slate,mint)){
+   if(confirm==1){s.Store(Application.persistentDataPath);confirm=0;}
+   else{confirm=1;until=Time.unscaledTime+6;}
+  }
+  if(Btn(273,418,243,38,confirm==2?"Confirm restore":"Restore record",slate,white)){
+   if(confirm==2){State=s.Restore(Application.persistentDataPath);confirm=0;}
+   else{confirm=2;until=Time.unscaledTime+6;}
+  }
+  Text(22,461,488,State.Notice,14,gold,false,49);
+ }
 }}
-
 
