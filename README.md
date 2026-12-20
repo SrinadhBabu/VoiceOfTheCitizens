@@ -1,21 +1,26 @@
-# Voice of the Citizens 0.3.0
+# Voice of the Citizens 1.0.0 RC1
+Local test candidate for Cities Skylines II 1.7.x, Windows. Public mod ID 173047. This build has passed offline logic tests only. Keep your normal playset and save intact.
 
-[Paradox Mods 173047](https://mods.paradoxplaza.com/mods/173047/Windows) · Cities Skylines II 1.7.0f1
+## Testing without replacing v0.3
+1. Exit Cities II. Create a separate Skyve test playset based on your usual playset. Exclude the subscribed Voice of the Citizens from the test playset only. Leave other required content enabled.
+2. Extract the zip. Copy only the VoiceOfTheCitizens folder to the game's local Mods folder under AppData/LocalLow/Colossal Order/Cities Skylines II. Never replace an existing mod folder. Refresh Skyve and enable the local copy only for testing. Confirm a single VoiceOfTheCitizens assembly loads in Modding.log.
+3. Use a duplicate save, keeping autosave off. Open City hall while the default selection tool is active. The plus and minus buttons resize the panel. Drag its header to move it. Close the panel before using construction tools. Input can reach the game underneath.
+4. Compare the same camera, simulation speed, weather and city with the mod disabled and enabled. Warm up first, then record three 60-second runs each for closed panel and open panel. Compare frame times, simulated time advanced, CPU and memory. Also verify loading, city switching, renaming, a four-year election, district changes and performance above 250k and 500k. No in-game FPS or compatibility claim has been verified.
+5. To revert, quit the game, move the local test folder out of Mods, and switch to the original playset. Changes already saved in a test city's economy persist in that save.
 
+## What to look for
+- CityTalk combines named fictional speakers and job titles with tax, service, housing, traffic, public transit, safety and electricity reactions. Service counts are proxies. Changes between samples may be missed. Occupied demolition detection depends on the game retaining tenant data during deletion.
+- The Gazette holds 40 stories, tracks frequent voices and shows breaking alerts and weekly reports. District interviews use a model based on facilities, city polls and air samples at district centers. Up to 64 districts have equal weight. The results are fictional, not resident surveys.
+- Civic List competes against Morgan Vale of Reform every four game years. Campaigning grants three poll points. Keep two new promises for a five-point election bonus or lose eight points. Ties favor Reform. Optional defeat consequences suspend council actions for 16 reviews. Career badges and legacy depend on wins and promises.
+- The council can hold hearings, negotiate a settlement, call a press conference, change policies, vote on mediation or grant district incentives. Broken promises generate scandal coverage. Unrest at 30 triggers a rally, 65 triggers a strike and below 40 ends the strike. The crowd is a lightweight overlay anchored to a recognized City Hall when possible. It does not spawn pedestrians, change worker schedules or block roads.
+- Business confidence, investment, tourism reputation and migration pressure are model scores. They feed the budget preview. Grants encourage investment or support mediation at an ongoing cost. District incentives boost polling for four weekly reviews, not zoning or physical construction.
+- Impact has two independent opt-ins, each requiring a second click. Real treasury adjustments are capped at 5,000 per observed calendar week and skipped with unlimited money or low reserves. Migration can change the household spawn speed factor by up to 10% until disabled. No household is forcibly removed. Changes by another mod suspend this adjustment. Both switches default off on load. Use only with a separate test save.
+- Options sets difficulty and review interval. Eco uses 8192 simulation updates, Balanced 4096 and Immersive 2048. At 250,000 residents these intervals double. Changing speed affects round-based deadlines. District reviews usually run every fourth round.
+- Automatic council records are separate from saves under MandateAuto/CivicVoice and are written on calendar week changes. Manual records under CivicVoice can read the older v0.3 format. Same city names share history, including across different saves. Loading an older save may show later political history. Avoid overwriting older manual records during testing.
 
-After the simulation starts, open City hall in the upper left. The panel can be dragged. Close it before using construction or demolition tools, since clicks can reach the city underneath.
+## Optional community leaderboard
+No public server is bundled or configured. A community operator can run Source/league.py on Python 3.12 behind an HTTPS reverse proxy on /scores with request size limits, timeouts and rate limiting. The service listens on localhost port 8787. It stores a random city alias and latest poll score in SQLite. Ties share rank. This is a casual, self-reported leaderboard with no fraud protection.
+To opt in, place a trusted HTTPS URL ending in /scores in CivicVoice/league.txt inside the game's user data folder. Under Options review the destination, alias and score before confirming. Only the alias and poll score are sent, and the server sees the network address. No automatic upload, city name or save file is sent. Other participants on that server can see top aliases and scores.
 
-CityTalk uses the current city name. The speakers are fictional groups. No real social media is involved. The last 36 messages are available in pages of three. Reviews run every 4096 simulation updates, so quick changes between reviews may go unnoticed.
-
-Opinion charts 24 approval readings. Tax changes in four sectors affect approval by one point per percentage point in the opposite direction, with a combined tax contribution limited to +/-12. Changes to facilities, homelessness and happiness affect approval by up to four points per review. Active petition subjects score on resolution instead of receiving a second service reward.
-
-Kept promises earn 6 approval and 10 trust. Missed promises cost 6 and 16. Declining costs 3 and 6. Ignoring a petition costs 2 and 4. Meeting a goal without pledging earns 2 and 4.
-Trust below 35 gives 16 rounds and locks delays. At 75 or above a new petition gets 28 rounds. Otherwise it gets 24. Delay adds eight once. Below 30 approval, a virtual protest locks delays and removes petition cooldowns until recovery. No physical crowds, budget deductions or base-game service shutdowns.
-
-## Build and test
-
-Run ./Build.ps1 -GameRoot "D:\SteamLibrary\steamapps\common\Cities Skylines II" in PowerShell 7 with Roslyn, adjusting the path for your game. Check.ps1 builds with the default Steam paths and runs the regression, stress and reaction tests using .NET Framework 4.x.
-
-Original Windows release DLL SHA-256
-
-    96BC81F57C9333F6680B74C8BBC40E7971380A065D1C99B6F4C033505A279458
+## Source
+Run Check.ps1 from PowerShell 7 with the game installed. If needed supply the installation path to Build.ps1 with -GameRoot. Run python test_league.py for the leaderboard tests. Building does not publish, install or modify a game save.

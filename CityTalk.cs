@@ -12,7 +12,7 @@ public sealed partial class Council {
  public readonly List<int> Trend=new List<int>();
  public readonly int[] Rates=new int[4];
  public static readonly string[] TaxNames={"Residential","Commercial","Industrial","Office"};
- static readonly string[] Groups={"Parents","Park visitors","Fire crews","Neighborhood watch","Patients","Housing network","Residents","Shop owners","Manufacturers","Office workers","City desk"};
+ public static readonly string[] Groups={"Parents","Park visitors","Fire crews","Neighborhood watch","Patients","Housing network","Residents","Shop owners","Manufacturers","Office workers","City desk"};
  static readonly string[] Opened={"A new school! Families have another option.","A new park to explore this weekend.","Another fire station is ready for calls.","Another police station opened in town.","A new healthcare site is ready for patients."};
  static readonly string[] Lost={"We lost a school. Where will the students go?","One less park for the neighborhood.","We lost a fire station. What about response times?","One less station serving our neighborhoods.","We lost a healthcare site. Will waiting times rise?"};
  public bool CanDelay {get{return Trust>=35&&Approval>=30;}} public string Mood {get{return Approval<30?"PROTEST":Approval<50?"UNEASY":Approval<75?"STEADY":"POPULAR";}}
@@ -37,7 +37,7 @@ public sealed partial class Council {
    if(taxesReady&&rates[i]!=Rates[i]){
     int diff=rates[i]-Rates[i];
     swing-=diff;
-    Post(6+i,-Math.Sign(diff),TaxNames[i]+" tax went from "+Rates[i]+"% to "+rates[i]+"%. "+(diff>0?"That hits our wallets.":"We have more room in the budget."));
+    Print(TaxNames[i],"Tax desk reports "+TaxNames[i]+" rate at "+rates[i]+"%.",-Math.Sign(diff));Post(6+i,-Math.Sign(diff),TaxNames[i]+" tax went from "+Rates[i]+"% to "+rates[i]+"%. "+(diff>0?"That hits our wallets.":"We have more room in the budget."));
    }
    Rates[i]=rates[i];
   }
@@ -61,7 +61,7 @@ public sealed partial class Council {
   for(int i=0;i<5;i++)if(n[i]!=Counts[i]){
    int sign=Math.Sign(n[i]-Counts[i]);
    Post(i,sign,(sign>0?Opened[i]:Lost[i])+" "+Counts[i]+" to "+n[i]+".");
-   if(i!=Pending)change+=sign;
+   if(i==4&&sign>0)Trust=Limit(Trust+2);if(i==1&&sign<0)Print("Environment","Park campaigners petition City Hall to restore green space.",-1);if(i!=Pending)change+=sign;
   }
   if(Math.Abs(n[5]-housing)>=Math.Max(10,housing/10)){
    int sign=Math.Sign(housing-n[5]);
@@ -88,4 +88,5 @@ public sealed partial class Council {
   Post(Pending,step>0?1:-1,line+" Approval "+Signed(delta)+".");
  }
 }}
+
 

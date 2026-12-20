@@ -3,7 +3,7 @@ using Game.Modding;
 using Unity.Entities;
 using UnityEngine;
 using B=Game.Buildings;
-[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
 [assembly:System.Reflection.AssemblyTitle("Voice of the Citizens")]
 namespace CivicVoice {
 public sealed class Mod:IMod {
@@ -17,7 +17,7 @@ public partial class CouncilSystem:GameSystemBase {
  readonly int[] counts=new int[6];
  readonly int[] rates=new int[4];
  static readonly Game.Simulation.TaxAreaType[] areas={Game.Simulation.TaxAreaType.Residential,Game.Simulation.TaxAreaType.Commercial,Game.Simulation.TaxAreaType.Industrial,Game.Simulation.TaxAreaType.Office};
- int ticks;
+ int ticks;bool suspended;
  EntityQuery CountOf(ComponentType tag){
   return GetEntityQuery(new EntityQueryDesc{
    All=new[]{ComponentType.ReadOnly<B.Building>(),tag},
@@ -25,7 +25,7 @@ public partial class CouncilSystem:GameSystemBase {
   });
  }
  protected override void OnCreate(){
-  base.OnCreate();
+  base.OnCreate();Setup();CreateEffects();
   city=GetEntityQuery(ComponentType.ReadOnly<Game.City.Population>());
   queries=new[]{CountOf(ComponentType.ReadOnly<B.School>()),CountOf(ComponentType.ReadOnly<B.Park>()),
    CountOf(ComponentType.ReadOnly<B.FireStation>()),CountOf(ComponentType.ReadOnly<B.PoliceStation>()),CountOf(ComponentType.ReadOnly<B.Hospital>()),
@@ -33,33 +33,49 @@ public partial class CouncilSystem:GameSystemBase {
  }
  public static void RemovePanel(){if(panel!=null)Object.Destroy(panel.gameObject);panel=null;}
  protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode){
-  base.OnGameLoadingComplete(purpose,mode);RemovePanel();ticks=0;
+  UndoDemand();suspended=false;conflict=false;evictions=0;base.OnGameLoadingComplete(purpose,mode);RemovePanel();ticks=0;ResetSignals();
  }
- protected override void OnDestroy(){RemovePanel();base.OnDestroy();}
+ protected override void OnDestroy(){UndoDemand();RemovePanel();base.OnDestroy();}
  protected override void OnUpdate(){
-  if(ticks++%4096!=0)return;
-  if(panel==null){var go=new GameObject("Voice of the Citizens");Object.DontDestroyOnLoad(go);panel=go.AddComponent<Panel>();}
+  if(suspended)return;
+  try{RunReview();}catch(System.Exception ex){
+   suspended=true;
+   Debug.LogException(ex);
+   if(panel!=null){panel.State.Treasury=panel.State.Growth=false;panel.State.Notice="Reviews paused after an error. See Player.log.";panel.State.Print("City Hall","Reviews paused after an error. See Player.log.",-1);}
+   UndoDemand();
+  }
+ }
+ void RunReview(){
+  CheckHomes();if(edited!=Entity.Null&&(panel==null||!panel.State.Growth))UndoDemand();if(ticks++%(panel==null?4096:panel.State.Interval)!=0)return;
+  if(panel==null){var go=new GameObject("Voice of the Citizens");Object.DontDestroyOnLoad(go);panel=go.AddComponent<Panel>();panel.Tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();}
   if(city.CalculateEntityCount()!=1){panel.State.Report="City data unavailable";return;}
   var p=EntityManager.GetComponentData<Game.City.Population>(city.GetSingletonEntity());
   for(int i=0;i<6;i++)counts[i]=queries[i].CalculateEntityCount();
   if(p.m_Population<=0)return;
   var cfg=World.GetExistingSystemManaged<Game.City.CityConfigurationSystem>();
-  if(cfg!=null)panel.State.Identify(cfg.cityName);
+  if(cfg!=null&&!string.IsNullOrWhiteSpace(cfg.cityName)){
+   panel.State.Identify(cfg.cityName);
+   if(!restored){tracked=panel.State.City;restored=true;var root=System.IO.Path.Combine(Application.persistentDataPath,"MandateAuto");
+    if(System.IO.File.Exists(panel.State.FileFor(root))){var candidate=panel.State.Restore(root);autoSafe=candidate!=panel.State;panel.State=candidate;}}
+   tracked=panel.State.City;
+  }
   var tax=World.GetExistingSystemManaged<Game.Simulation.TaxSystem>();
   panel.State.Tick(p.m_Population,p.m_AverageHealth,p.m_AverageHappiness,counts);
   if(tax!=null){
    for(int i=0;i<4;i++)rates[i]=tax.GetTaxRate(areas[i]);
    panel.State.TaxReview(rates);
   }
+  CivicReview(panel.State);
  }
 }
-public sealed class Panel:MonoBehaviour {
+public sealed partial class Panel:MonoBehaviour {
+ public Game.Tools.ToolSystem Tools;
  public Council State=new Council();
  static readonly Color navy=C(13,29,45),slate=C(27,49,69),mint=C(85,230,196),muted=C(180,202,217),gold=C(255,204,114),white=C(244,250,255),rose=C(255,163,158);
  static Color C(int r,int g,int b){return new Color(r/255f,g/255f,b/255f,1);}
  static readonly string[] tabs={"Petition","Services","History","CityTalk","Opinion"};
  bool open; int tab=3,page,confirm; float until;
- Rect pos=new Rect(18,119,536,610);
+ Rect pos=new Rect(18,119,536,664);
  GUIStyle label,window;
  static void Fill(float x,float y,float w,float h,Color c){
   if(Event.current.type!=EventType.Repaint)return;
@@ -77,15 +93,16 @@ public sealed class Panel:MonoBehaviour {
   return GUI.Button(r,GUIContent.none,GUIStyle.none);
  }
  void OnGUI(){
+  if(Tools!=null&&Tools.activeTool!=null&&!(Tools.activeTool is Game.Tools.DefaultToolSystem))return;
   if(label==null){label=new GUIStyle(GUI.skin.label){padding=new RectOffset(),alignment=TextAnchor.MiddleLeft,richText=false,wordWrap=true};window=new GUIStyle(GUIStyle.none);}
   var old=GUI.matrix;
-  float scale=Mathf.Min(Screen.height/960f,Screen.width/1050f);
+  float scale=Mathf.Min(Screen.height/960f,Screen.width/1050f)*zoom;
   GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
   try{
    bool active=State.Pending>=0;
    if(Btn(16,68,240,40,"City hall   /   "+State.Approval+"%   /   "+State.Unread+" new",navy,active?gold:white))open=!open;
    Fill(16,68,5,40,active?gold:mint);
-   if(!open)return;
+   Rally(State,scale);Alerts(State);if(!open)return;
    pos.x=Mathf.Clamp(pos.x,0,Screen.width/scale-pos.width);
    pos.y=Mathf.Clamp(pos.y,0,Screen.height/scale-pos.height);
    pos=GUI.Window(GetInstanceID(),pos,Draw,"",window);
@@ -93,8 +110,8 @@ public sealed class Panel:MonoBehaviour {
  }
  void Draw(int id){
   Council s=State;
-  Fill(0,0,536,610,navy);Fill(0,0,536,4,mint);
-  Text(22,16,380,"Voice of the Citizens",23,white,true,32);
+  Fill(0,0,536,664,navy);Fill(0,0,536,4,mint);
+  Text(22,16,380,"Voice of the Citizens   /   RC",21,white,true,32);
   if(Btn(478,16,36,32,"X",slate,muted))open=false;
   Text(22,49,493,Short(s.City)+"    /    "+s.Population.ToString("N0")+" residents    /    R"+s.Round,14,muted,true);
   Fill(20,85,496,73,slate);
@@ -109,7 +126,7 @@ public sealed class Panel:MonoBehaviour {
    if(Btn(x,174,99,38,tabs[i],tab==i?slate:navy,tab==i?mint:muted)){tab=i;page=0;confirm=0;}
    if(tab==i)Fill(x,210,99,2,mint);
   }
-  if(tab==3)Talk(s);
+  if(tab>=5)Desk(s);else if(tab==3)Talk(s);
   else if(tab==4)Opinion(s);
   else if(tab==1){
    Text(23,220,285,"CITYWIDE COUNTS",13,muted,true);Text(310,220,145,"NOW  /  TARGET",13,muted,true);
@@ -154,7 +171,7 @@ public sealed class Panel:MonoBehaviour {
   if(tab!=0&&s.Pending>=0){
    if(Btn(20,565,496,33,(s.Accepted?"Pledged":"Petition")+"   /   "+s.Titles[s.Pending]+"   /   "+s.Remaining+" rounds",slate,gold,14))tab=0;
   }else Text(23,566,485,"Kept promise  +10 trust     /     Broken promise  -16 trust",14,muted);
-  GUI.DragWindow(new Rect(0,0,399,78));
+  Nav(s);GUI.DragWindow(new Rect(0,0,399,78));
  }
  static string Short(string name){
   var text=new System.Globalization.StringInfo(name);
@@ -172,7 +189,7 @@ public sealed class Panel:MonoBehaviour {
    Message p=s.Feed[3*page+i];int y=251+88*i;
    Color accent=p.Tone==0?muted:p.Tone>0?mint:rose;
    Fill(20,y,496,82,slate);Fill(20,y,4,82,accent);
-   Text(35,y+3,402,p.Group+"    /    "+Short(s.City),14,accent,true);
+   Text(35,y+3,402,people[Mathf.Clamp(System.Array.IndexOf(Council.Groups,p.Group),0,10)]+"   /   "+p.Group,14,accent,true);
    Text(452,y+3,60,"R"+p.Turn,13,muted);
    Text(35,y+29,470,p.Body,15,white,false,47);
   }
@@ -198,4 +215,9 @@ public sealed class Panel:MonoBehaviour {
   Text(22,461,488,State.Notice,14,gold,false,49);
  }
 }}
+
+
+
+
+
 

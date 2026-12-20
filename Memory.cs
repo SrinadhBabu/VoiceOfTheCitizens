@@ -18,7 +18,7 @@ public sealed partial class Council {
     foreach(int n in Retry)w.Write(n);
     w.Write(Log.Count);foreach(string line in Log)w.Write(line);
     w.Write(Trend.Count);foreach(int n in Trend)w.Write(n);
-    w.Write(Feed.Count);foreach(Message p in Feed){w.Write(p.Group);w.Write(p.Body);w.Write(p.Turn);w.Write(p.Tone);}
+    w.Write(Feed.Count);foreach(Message p in Feed){w.Write(p.Group);w.Write(p.Body);w.Write(p.Turn);w.Write(p.Tone);} Archive(w);
    }
    if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);
    Notice="Saved council record for round "+Round+".";return true;
@@ -41,7 +41,7 @@ public sealed partial class Council {
     for(int i=0;i<6;i++)c.Retry[i]=Num(r,0,c.Round+12);
     for(int n=Num(r,0,6);n>0;n--)c.Log.Add(r.ReadString());
     for(int n=Num(r,0,24);n>0;n--)c.Trend.Add(Num(r,0,100));
-    for(int n=Num(r,0,36);n>0;n--)c.Feed.Add(new Message{Group=r.ReadString(),Body=r.ReadString(),Turn=Num(r,0,c.Round),Tone=Num(r,-1,1)});
+    for(int n=Num(r,0,36);n>0;n--)c.Feed.Add(new Message{Group=r.ReadString(),Body=r.ReadString(),Turn=Num(r,0,c.Round),Tone=Num(r,-1,1)}); if(r.BaseStream.Position<r.BaseStream.Length)c.ReadArchive(r);
    }
    c.Population=Population;c.Health=Health;c.Happiness=Happiness;c.baselineHappy=Happiness;c.housing=Counts[5];
    Counts.CopyTo(c.Counts,0);Target.CopyTo(c.Target,0);Rates.CopyTo(c.Rates,0);c.taxesReady=taxesReady;
@@ -49,4 +49,5 @@ public sealed partial class Council {
   }catch(Exception){Notice="Unreadable record. Current session kept.";return this;}
  }
 }}
+
 

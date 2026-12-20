@@ -9,8 +9,8 @@ $refs=Get-ChildItem $managed -Filter *.dll | Where-Object {$_.BaseName -match "^
 
 Add-Type -Path "$PSHOME\Microsoft.CodeAnalysis.dll","$PSHOME\Microsoft.CodeAnalysis.CSharp.dll"
 $refs=[Microsoft.CodeAnalysis.MetadataReference[]]@($refs | ForEach-Object {[Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile($_.Substring(11))})
-$trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@('Mod.cs','Council.cs','CityTalk.cs','Memory.cs' | ForEach-Object {[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([string](Get-Content $_ -Raw))})
-$options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithOptimizationLevel([Microsoft.CodeAnalysis.OptimizationLevel]::Release)
+$trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@('Mod.cs','Council.cs','CityTalk.cs','Memory.cs','Mandate.cs','Signals.cs','Desk.cs','WorldEffects.cs','League.cs' | ForEach-Object {[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([string](Get-Content $_ -Raw))})
+$options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithDeterministic($true).WithOptimizationLevel([Microsoft.CodeAnalysis.OptimizationLevel]::Release)
 $build=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('VoiceOfTheCitizens',$trees,$refs,$options)
 $out=[IO.MemoryStream]::new()
 $result=$build.Emit($out)
@@ -19,5 +19,9 @@ if(!$result.Success){throw "Build failed"}
 [IO.File]::WriteAllBytes("$PSScriptRoot\VoiceOfTheCitizens.dll",$out.ToArray())
 $out.Dispose()
 Write-Host 'Build passed'
+
+
+
+
 
 
