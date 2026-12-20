@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+namespace CivicVoice {
+public sealed class Council {
+ public readonly string[] Services={"Schools","Parks","Fire stations","Police stations","Healthcare sites","Homeless households"};
+ public readonly string[] Titles={"Open another school","Create a public park","Add a fire station","Add a police station","Expand healthcare","Reduce homelessness"};
+ public readonly string[] Advice={"Build a school and let construction finish.","Build a new park. Upgrades do not add a site.","Build a fire station and let construction finish.","Build a police station and let construction finish.","Finish a new clinic or hospital.","Try zoning affordable homes near jobs and transit."};
+ readonly int[] ratio={4500,2500,12000,16000,10000};
+ public readonly int[] Counts=new int[6],Target=new int[6],Retry=new int[6];
+ public readonly List<string> Log=new List<string>();
+ public int Approval=60,Pending=-1,Remaining,Round,Goal,Start,Population,Health,Happiness,Resolved;
+ public bool Accepted,Deferred;
+ public string Report="Waiting for city data";
+ int next;
+ public void Tick(int population,int health,int happy,int[] counts){
+  if(population<=0)return;
+  Round++;Population=population;Health=health;Happiness=happy;
+  Array.Copy(counts,Counts,6);
+  for(int i=0;i<5;i++)Target[i]=1+(population-1)/ratio[i];
+  Target[5]=Math.Max(10,population/500);
+  if(Pending>=0){
+   if(Pending==5?Counts[5]<=Goal:Counts[Pending]>=Goal){Resolved++;Close(Accepted?6:2,"Completed");return;}
+   if(--Remaining<=0)Close(Accepted?-6:-2,Accepted?"Missed":"Expired");
+   return;
+  }
+  if(Round<next)return;
+  if(population<200){Report="First review at 200 residents";return;}
+  double best=0;
+  for(int i=0;i<6;i++){
+   if(Round<Retry[i])continue;
+   double urgency=i==5?(Counts[i]-Target[i])/(double)Math.Max(1,Counts[i]):1.0-Counts[i]/(double)Target[i];
+   if(urgency>best){best=urgency;Pending=i;}
+  }
+  if(Pending<0){Report="No new requests this round";return;}
+  Start=Counts[Pending];Goal=Pending==5?Math.Max(Target[5],Start-Math.Max(1,Start/10)):Start+1;
+  Remaining=24;Accepted=Deferred=false;Report="A new petition is ready";
+ }
+ public void Accept(){if(Pending>=0&&!Accepted){Accepted=true;Report="Commitment recorded";}}
+ public void Later(){if(Pending>=0&&!Accepted&&!Deferred){Deferred=true;Remaining+=8;Report="Extended by 8 rounds";}}
+ public void Reject(){if(Pending>=0&&!Accepted)Close(-3,"Declined");}
+ void Close(int points,string reason){
+  int old=Approval;Approval=Math.Max(0,Math.Min(100,Approval+points));
+  int delta=Approval-old;
+  Report=reason+"   "+(delta>0?"+":"")+delta+" approval";
+  Log.Insert(0,"R"+Round+"   "+Services[Pending]+"   /   "+Report);
+  if(Log.Count>6)Log.RemoveAt(6);
+  Retry[Pending]=Round+12;next=Round+3;Pending=-1;Accepted=Deferred=false;
+ }
+}}
