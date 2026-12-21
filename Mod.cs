@@ -3,11 +3,11 @@ using Game.Modding;
 using Unity.Entities;
 using UnityEngine;
 using B=Game.Buildings;
-[assembly:System.Reflection.AssemblyVersion("1.0.0.4")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
 [assembly:System.Reflection.AssemblyTitle("Voice of the Citizens")]
 namespace CivicVoice {
 public sealed class Mod:IMod {
- public void OnLoad(UpdateSystem updates){RoadGuard.Register(updates);updates.UpdateBefore<BeforeCouncilSave,Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);updates.UpdateAt<CouncilSystem>(SystemUpdatePhase.GameSimulation);}
+ public void OnLoad(UpdateSystem updates){RoadGuard.Register(updates);updates.UpdateBefore<CityTalkDelivery,Game.UI.InGame.ChirperUISystem>(SystemUpdatePhase.UIUpdate);updates.UpdateBefore<BeforeCouncilSave,Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);updates.UpdateAt<CouncilSystem>(SystemUpdatePhase.GameSimulation);}
  public void OnDispose(){CouncilSystem.RemovePanel();}
 }
 public partial class CouncilSystem:GameSystemBase {
@@ -46,7 +46,7 @@ public partial class CouncilSystem:GameSystemBase {
   }
  }
  void RunReview(){
-  if(panel!=null)panel.MarchTick++;if((ticks&255)==0)PumpChirps();CheckHomes();if(edited!=Entity.Null&&(panel==null||!panel.State.Growth))UndoDemand();if(ticks++%(panel==null?4096:panel.State.Interval)!=0)return;
+  if(panel!=null)panel.MarchTick++;CheckHomes();if(edited!=Entity.Null&&(panel==null||!panel.State.Growth))UndoDemand();if(ticks++%(panel==null?4096:panel.State.Interval)!=0)return;
   if(panel==null){var go=new GameObject("Voice of the Citizens");Object.DontDestroyOnLoad(go);panel=go.AddComponent<Panel>();panel.Tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();}
   if(city.CalculateEntityCount()!=1){panel.State.Report="City data unavailable";return;}
   var p=EntityManager.GetComponentData<Game.City.Population>(city.GetSingletonEntity());
@@ -56,11 +56,11 @@ public partial class CouncilSystem:GameSystemBase {
   if(cfg!=null&&!string.IsNullOrWhiteSpace(cfg.cityName)){
    panel.State.Identify(cfg.cityName);
    if(!restored){tracked=panel.State.City;restored=true;var root=System.IO.Path.Combine(Application.persistentDataPath,"MandateAuto");
-    if(System.IO.File.Exists(panel.State.FileFor(root))){var candidate=panel.State.Restore(root);autoSafe=candidate!=panel.State;panel.State=candidate;}}
+    if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice11","CivicVoice"))){var old=panel.State.Restore(root,true);panel.State=old;}else if(System.IO.File.Exists(panel.State.FileFor(root))){var candidate=panel.State.Restore(root);autoSafe=candidate!=panel.State;panel.State=candidate;}}
    tracked=panel.State.City;
   }
   var tax=World.GetExistingSystemManaged<Game.Simulation.TaxSystem>();
-  panel.State.Tick(p.m_Population,p.m_AverageHealth,p.m_AverageHappiness,counts);
+  if(watched!=panel.State){ClearChirps();watched=panel.State;outgoing.Watch(watched.Feed,true);nextChirp=ticks;failures=0;}panel.State.Tick(p.m_Population,p.m_AverageHealth,p.m_AverageHappiness,counts);
   if(tax!=null){
    for(int i=0;i<4;i++)rates[i]=tax.GetTaxRate(areas[i]);
    panel.State.TaxReview(rates);
@@ -111,9 +111,9 @@ public sealed partial class Panel:MonoBehaviour {
  void Draw(int id){
   Council s=State;
   Fill(0,0,536,664,navy);Fill(0,0,536,4,mint);
-  if(expanded&&selected!=null&&s.Feed.Contains(selected)){Sidebar(s);GUI.DragWindow(new Rect(0,0,380,66));return;}expanded=false;Text(22,16,380,"Voice of the Citizens   /   RC4",21,white,true,32);
+  if(expanded&&selected!=null&&s.Feed.Contains(selected)){Sidebar(s);GUI.DragWindow(new Rect(0,0,380,66));return;}expanded=false;Text(22,16,380,"Living Democracy   /   1.1 beta",21,white,true,32);
   if(Btn(478,16,36,32,"X",slate,muted))open=false;
-  Text(22,49,493,Short(s.City)+"    /    "+s.Population.ToString("N0")+" residents    /    R"+s.Round,14,muted,true);
+  if(Btn(393,51,120,26,"City pulse",slate,mint,13))tab=11;Text(22,49,366,Short(s.City)+"    /    "+s.Population.ToString("N0")+" residents    /    R"+s.Round,14,muted,true);
   Fill(20,85,496,73,slate);
   Text(34,93,180,"Mayor approval",15,white,true);
   Text(186,92,65,s.Approval+"%",19,mint,true);
@@ -126,7 +126,7 @@ public sealed partial class Panel:MonoBehaviour {
    if(Btn(x,174,99,38,tabs[i],tab==i?slate:navy,tab==i?mint:muted)){tab=i;page=0;confirm=0;}
    if(tab==i)Fill(x,210,99,2,mint);
   }
-  if(tab>=5)Desk(s);else if(tab==3)Talk(s);
+  if(tab==11)LivePanel(s);else if(tab>=5)Desk(s);else if(tab==3)Talk(s);
   else if(tab==4)Opinion(s);
   else if(tab==1){
    Text(23,220,285,"CITYWIDE COUNTS",13,muted,true);Text(310,220,145,"NOW  /  TARGET",13,muted,true);
@@ -144,7 +144,7 @@ public sealed partial class Panel:MonoBehaviour {
    Text(23,461,420,"Use Opinion to save or restore this council record.",14,muted);
   }else if(s.Pending<0){
    Text(23,233,415,s.Report,20,white,true,42);
-   Text(23,288,412,"Reviews run every 4,096 simulation updates. See Services to compare city counts with the mod's targets.",16,muted,false,88);
+   Text(23,288,412,"Reviews run every "+s.Interval+" simulation updates. See Services to compare city counts with the mod's targets.",16,muted,false,88);
    if(Btn(23,401,212,42,"See service targets",mint,navy))tab=1;
   }else{
    int k=s.Pending;
@@ -181,7 +181,7 @@ public sealed partial class Panel:MonoBehaviour {
   int pages=System.Math.Max(1,(s.Feed.Count+2)/3);
   page=Mathf.Clamp(page,0,pages-1);
   if(page==0)s.Unread=0;
-  Text(22,218,310,"CITYTALK    /    Community voices",14,mint,true);
+  Text(22,218,356,"Chirper  /  "+s.Delivery,13,mint,true);
   if(Btn(386,218,33,26,"<",slate,white))page=Mathf.Max(0,page-1);
   Text(429,218,50,(page+1)+" / "+pages,13,muted);
   if(Btn(482,218,33,26,">",slate,white))page=Mathf.Min(pages-1,page+1);
@@ -189,7 +189,7 @@ public sealed partial class Panel:MonoBehaviour {
    Message p=s.Feed[3*page+i];int y=251+88*i;
    Color accent=p.Tone==0?muted:p.Tone>0?mint:rose;
    Fill(20,y,496,82,slate);Fill(20,y,4,82,accent);
-   Text(35,y+3,402,people[Mathf.Clamp(System.Array.IndexOf(Council.Groups,p.Group),0,10)]+"   /   "+p.Group,14,accent,true);
+   Text(35,y+3,357,"R"+p.Turn+" / "+people[Mathf.Clamp(System.Array.IndexOf(Council.Groups,p.Group),0,10)]+"   /   "+p.Group,14,accent,true);
    if(Btn(397,y+3,111,23,"Discuss  "+p.Replies.Count,navy,mint,12))SelectThread(p);
    Text(35,y+29,470,p.Body,15,white,false,47);
   }
@@ -215,6 +215,10 @@ public sealed partial class Panel:MonoBehaviour {
   Text(22,461,488,State.Notice,14,gold,false,49);
  }
 }}
+
+
+
+
 
 
 

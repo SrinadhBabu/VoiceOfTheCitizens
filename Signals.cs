@@ -27,13 +27,13 @@ public partial class CouncilSystem {
   if(zones.IsEmptyIgnoreFilter)return;
   using(var districts=zones.ToEntityArray(Allocator.Temp)){
    int count=Mathf.Min(districts.Length,64);
-   int[] sites=new int[count];
+   int[] sites=new int[count];var byId=new System.Collections.Generic.Dictionary<Entity,int>();for(int j=0;j<count;j++)byId[districts[j]]=j;
    for(int k=0;k<5;k++){
     using(var locations=queries[k].ToEntityArray(Allocator.Temp)){
      for(int i=0;i<locations.Length;i++){
       if(!EntityManager.HasComponent<CurrentDistrict>(locations[i]))continue;var d=EntityManager.GetComponentData<CurrentDistrict>(locations[i]).m_District;
       if(d==Entity.Null)continue;
-      for(int j=0;j<count;j++)if(d==districts[j]){sites[j]++;break;}
+      int slot;if(byId.TryGetValue(d,out slot))sites[slot]++;
      }
     }
    }
@@ -53,6 +53,7 @@ public partial class CouncilSystem {
   }
  }
  void Signals(Council s,Entity e){
+  var stats=World.GetExistingSystemManaged<CityStatisticsSystem>();if(stats!=null&&stats.sampleCount>0)s.Jobs(stats.GetStatisticValue(StatisticType.Unemployed,0));
   int roads=World.GetExistingSystemManaged<TrafficFlowSystem>()?.cityAverageTrafficFlow??-1;
   if(roads>=0&&lastFlow>=0&&roads<lastFlow-7)s.Signal("Traffic","Traffic flow is down. Commuters want faster routes.",-2);
   lastFlow=roads;
@@ -77,22 +78,24 @@ public partial class CouncilSystem {
   var e=city.GetSingletonEntity();var clock=World.GetExistingSystemManaged<TimeSystem>();
   if(clock==null)return;
   var now=clock.GetCurrentDateTime();
-  tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();Signals(s,e);s.CheckUnrest();LocateHall();AdjustDemand(s);
+  tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();Signals(s,e);s.CheckUnrest();AdjustDemand(s);
   if(s.Round%4==1||now.Year>=s.Election||s.Districts.Count==0&&s.Round%4==0)ReadAreas(s);
-  int prior=s.Week;int cost=s.Review(now);
+  int prior=s.Week;int cost=s.Review(now);s.Polling=s.Campaign&&now.Month==12;LocateHall();
   if(cost!=0&&EntityManager.HasComponent<PlayerMoney>(e)){
    var money=EntityManager.GetComponentData<PlayerMoney>(e);
    if(!money.m_Unlimited&&money.money>5000&&money.money<int.MaxValue-5000){
     money.Add(cost);EntityManager.SetComponentData(e,money);s.Print("Treasury","Weekly civic impact "+cost,System.Math.Sign(cost));
    }
   }
-  if(prior!=s.Week&&tracked!=null&&autoSafe)s.Store(System.IO.Path.Combine(Application.persistentDataPath,"MandateAuto"));
+  s.LivingReview();if(prior!=s.Week&&tracked!=null&&autoSafe)s.Store(System.IO.Path.Combine(Application.persistentDataPath,"MandateAuto"));
  }
 }
 public sealed partial class Council {
  public void Signal(string topic,string note,int delta){int k=System.Array.IndexOf(new[]{"Clean air","Traffic","Transit","Housing","Power","Safety"},topic);if(k>=0){if(delta<0)Cause=k==5?3:6+k;else if(Cause==(k==5?3:6+k))Cause=12;}Shift(delta);Print(topic,note,System.Math.Sign(delta));}
 }
 }
+
+
 
 
 

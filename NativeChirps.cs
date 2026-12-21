@@ -11,8 +11,24 @@ namespace CivicVoice {
 public sealed class ChirpQueue {
  public readonly List<Message> Pending=new List<Message>();
  Message head;
+ public Message Preview;
+ public string PreviewBody;
+ int lastRound=-1;
+ public void Replies(Council s){
+  if(lastRound==s.Round)return;
+  lastRound=s.Round;
+  for(int i=0;i<s.Feed.Count&&i<12;i++){
+   var p=s.Feed[i];int age=s.Round-p.Turn;
+   if(age<1||age>6||p.Replies.Count<2||p.Body.Contains("   Approval "))continue;
+   var a=p.Replies[p.Replies.Count-1];
+   if(a.Author==10||p.Previewed>=p.Replies.Count)continue;
+   if(p.Previewed>0&&(a.Parent<0||p.Replies[a.Parent].Author!=10))continue;
+   Preview=p;PreviewBody="Reply to R"+p.Turn+" / "+p.Group+" / "+a.Text;
+   p.Previewed=p.Replies.Count;break;
+  }
+ }
  public void Watch(List<Message> feed,bool reset){
-  if(reset)Pending.Clear();
+  if(reset){Pending.Clear();Preview=null;lastRound=-1;}
   int end=head==null?feed.Count:feed.IndexOf(head);
   if(end<0)end=feed.Count;
   if(!reset)for(int i=end-1;i>=0;i--){
@@ -23,6 +39,9 @@ public sealed class ChirpQueue {
   head=feed.Count==0?null:feed[0];
  }
 }
+public partial class CityTalkDelivery:Game.GameSystemBase {
+ protected override void OnUpdate(){World.GetExistingSystemManaged<CouncilSystem>()?.DeliverBeforeUI();}
+}
 public partial class BeforeCouncilSave:Game.GameSystemBase {
  protected override void OnUpdate(){World.GetExistingSystemManaged<CouncilSystem>()?.ClearChirps();}
 }
@@ -30,10 +49,10 @@ public partial class CouncilSystem {
  EntityQuery templates,residents;
  readonly ChirpQueue outgoing=new ChirpQueue();
  Council watched;
- class Entry {public string key,body;public Entity id;public Message post;public bool liked;}
+ class Entry {public string key,body;public Entity id;public Message post;public bool liked,reply;}
  readonly List<Entry> shown=new List<Entry>();
  MemorySource source;string locale;
- bool stopped;
+ int failures; Entity cachedTemplate;string cachedKey;
  int nextChirp,serial;
  void SetupChirps(){
   templates=GetEntityQuery(ComponentType.ReadOnly<ChirpData>(),ComponentType.ReadOnly<PrefabData>());
@@ -44,22 +63,31 @@ public partial class CouncilSystem {
   shown.Clear();
  }
  void ForgetChirps(){
-  shown.Clear();watched=null;stopped=false;nextChirp=0;
+  shown.Clear();lastHead=null;lastPump=-1000;watched=null;failures=0;cachedTemplate=Entity.Null;nextChirp=0;
   if(source!=null&&GameManager.instance!=null)GameManager.instance.localizationManager.RemoveSource(locale,source);
   source=null;
  }
+ int lastPump=-1000;
+ internal void DeliverBeforeUI(){
+  if(panel==null||suspended||panel.State.Round==0)return;
+  if(ticks>=lastPump&&ticks-lastPump<64&&watched==panel.State&&outgoing.Pending.Count==0&&panel.State.Feed.Count>0&&lastHead==panel.State.Feed[0])return;
+  if(ticks==lastPump&&watched==panel.State&&lastHead==(panel.State.Feed.Count==0?null:panel.State.Feed[0]))return;
+  if(outgoing.Pending.Count>0&&ticks<nextChirp&&ticks>=lastPump&&ticks-lastPump<64)return;
+  lastPump=ticks;lastHead=panel.State.Feed.Count>0?panel.State.Feed[0]:null;PumpChirps();
+ }
+ Message lastHead;
  void PumpChirps(){
-  if(panel==null||stopped)return;
+  if(panel==null||failures>0&&ticks<nextChirp)return;
   try{
    var s=panel.State;
-   if(s!=watched){ClearChirps();outgoing.Watch(s.Feed,true);watched=s;}
-   else outgoing.Watch(s.Feed,false);
+   if(s!=watched){ClearChirps();outgoing.Watch(s.Feed,true);watched=s;nextChirp=ticks;}
+   else {outgoing.Watch(s.Feed,false);outgoing.Replies(s);}
    for(int i=shown.Count-1;i>=0;i--){
     var e=shown[i];
-    if(!EntityManager.HasComponent<Chirp>(e.id)||EntityManager.HasComponent<Deleted>(e.id)){shown.RemoveAt(i);continue;}
+    if(!EntityManager.Exists(e.id)||!EntityManager.HasComponent<Chirp>(e.id)||EntityManager.HasComponent<Deleted>(e.id)){shown.RemoveAt(i);continue;}
     var data=EntityManager.GetComponentData<Chirp>(e.id);
     bool liked=(data.m_Flags&Flags.Liked)!=0;
-    if(liked!=e.liked)e.post.Mine=liked?1:0;
+    if(e.reply)continue;if(liked!=e.liked)e.post.Mine=liked?1:0;
     e.liked=e.post.Mine==1;
     if(liked!=e.liked||data.m_Likes!=(uint)e.post.Up){
      data.m_Flags=e.liked?Flags.Liked:(Flags)0;
@@ -67,26 +95,26 @@ public partial class CouncilSystem {
      EntityManager.SetComponentData(e.id,data);
     }
    }
-   if(ticks<nextChirp||outgoing.Pending.Count==0)return;
-   nextChirp=ticks+1024;
-   var msg=outgoing.Pending[0];
-   if(!s.Feed.Contains(msg)){outgoing.Pending.RemoveAt(0);return;}
+   if(outgoing.Pending.Count>0)s.Delivery=outgoing.Pending.Count+" queued";bool preview=outgoing.Pending.Count==0;if(ticks<nextChirp||preview&&outgoing.Preview==null)return;
+   nextChirp=ticks+512;
+   var msg=preview?outgoing.Preview:outgoing.Pending[0];
+   if(!s.Feed.Contains(msg)){if(preview)outgoing.Preview=null;else outgoing.Pending.RemoveAt(0);return;}
    var ps=World.GetExistingSystemManaged<PrefabSystem>();
-   Entity template=Entity.Null;string key=null;
+   Entity template=cachedTemplate;string key=cachedKey;if(template==Entity.Null||!EntityManager.Exists(template))
    using(var arr=templates.ToEntityArray(Allocator.Temp)){
     for(int i=0;i<arr.Length;i++){
      CitizenChirpPrefab prefab;RandomLocalization loc;
      if(ps.TryGetPrefab<CitizenChirpPrefab>(arr[i],out prefab)&&prefab.TryGet<RandomLocalization>(out loc)&&!string.IsNullOrEmpty(loc.m_LocalizationID)){
-      template=arr[i];key=loc.m_LocalizationID;break;
+      cachedTemplate=template=arr[i];cachedKey=key=loc.m_LocalizationID;break;
      }
     }
    }
-   if(template==Entity.Null){panel.State.Notice="No citizen chirp template found. Read CityTalk in City Hall.";return;}
+   if(template==Entity.Null){s.Delivery="No template";panel.State.Notice="No citizen chirp template found. Read CityTalk in City Hall.";return;}
    Entity sender=Entity.Null;
    using(var chunks=residents.ToArchetypeChunkArray(Allocator.Temp)){
-    if(chunks.Length==0)return;
+    if(chunks.Length==0){s.Delivery="Waiting for residents";return;}
     var chunk=chunks[serial%chunks.Length];
-    var handle=GetEntityTypeHandle();
+    var handle=EntityManager.GetEntityTypeHandle();
     sender=chunk.GetNativeArray(handle)[serial%chunk.Count];
    }
    if(shown.Count>=8){
@@ -96,7 +124,7 @@ public partial class CouncilSystem {
    int index=1700000000+(serial++%1000000);
    var dict=new Dictionary<string,string>();
    foreach(var entry in shown)dict[entry.key]=entry.body;
-   var item=new Entry{post=msg,liked=msg.Mine==1,key=key+":"+index,body=("#CityTalk  "+msg.Body).Replace("<","(").Replace(">",")").Replace("{","(").Replace("}",")")};
+   var item=new Entry{post=msg,reply=preview,liked=msg.Mine==1,key=key+":"+index,body=("#CityTalk  "+(preview?outgoing.PreviewBody:msg.Body+"  [R"+msg.Turn+"]")).Replace("<","(").Replace(">",")").Replace("{","(").Replace("}",")")};
    dict[item.key]=item.body;
    if(source!=null)lm.RemoveSource(locale,source);
    locale=lm.activeLocaleId;source=new MemorySource(dict);lm.AddSource(locale,source);
@@ -105,12 +133,17 @@ public partial class CouncilSystem {
    try{
     EntityManager.SetComponentData(id,new PrefabRef{m_Prefab=template});
     EntityManager.GetBuffer<RandomLocalizationIndex>(id).Add(new RandomLocalizationIndex(index));
-    EntityManager.SetComponentData(id,new Chirp(sender,frame){m_Likes=(uint)msg.Up,m_TargetLikes=(uint)msg.Up,m_Flags=item.liked?Flags.Liked:(Flags)0,m_InactiveFrame=frame+1});
-    item.id=id;shown.Add(item);outgoing.Pending.RemoveAt(0);
+    EntityManager.SetComponentData(id,new Chirp(sender,frame){m_Likes=(uint)msg.Up,m_TargetLikes=(uint)msg.Up,m_Flags=item.liked?Flags.Liked:(Flags)0,m_InactiveFrame=frame+4096});
+    item.id=id;shown.Add(item);failures=0;s.Delivered++;if(preview)outgoing.Preview=null;else outgoing.Pending.RemoveAt(0);s.Delivery="Created "+s.Delivered+" / "+outgoing.Pending.Count+" queued";
    }catch{EntityManager.DestroyEntity(id);throw;}
-  }catch(System.Exception ex){stopped=true;UnityEngine.Debug.LogException(ex);panel.State.Notice="Chirper unavailable. Read CityTalk in City Hall.";}
+  }catch(System.Exception ex){failures++;nextChirp=ticks+System.Math.Min(8192,512*failures);panel.State.Delivery="Retry "+failures+" / "+ex.GetType().Name;if(failures==1)UnityEngine.Debug.LogException(ex);panel.State.Notice="Chirper unavailable. Read CityTalk in City Hall.";}
  }
 }
 }
+
+
+
+
+
 
 

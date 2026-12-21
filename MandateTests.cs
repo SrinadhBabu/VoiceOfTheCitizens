@@ -34,7 +34,8 @@ class MandateTests {
    }
    Console.WriteLine("100000 civic reviews in "+timer.ElapsedMilliseconds+" ms, no Unity calls");
    Test(s.Store(root)&&s.Restore(root)!=s,"long career");
-  }finally{foreach(string file in Directory.GetFiles(Path.Combine(root,"CivicVoice")))File.Delete(file);Directory.Delete(Path.Combine(root,"CivicVoice"));Directory.Delete(root);}
+  }finally{foreach(string file in Directory.GetFiles(Path.GetDirectoryName(s.FileFor(root))))File.Delete(file);Directory.Delete(Path.GetDirectoryName(s.FileFor(root)));Directory.Delete(root);}
   Console.WriteLine(passed+" mandate checks passed");
  }
 }
+

@@ -15,7 +15,7 @@ public sealed partial class Council {
  public int Migration {get{return (Approval+Trust-110-Unrest)/5;}}
  public int Investment {get{return (Trade-50)*2;}}
  public int Balance {get{return Math.Max(-5000,Math.Min(5000,(Investment+Tourism-50+Migration*2-Unrest-(Policy==0?0:20)-Bonus*5)*Math.Min(25,Population/1000)));}}
- public int Poll {get{return Limit((Approval*3+Trust*2+Happiness)/6+Boost-5*(Difficulty-1)-Unrest/5);}}
+ public int Poll {get{return Limit((Approval*3+Trust*2+Happiness)/6+MemoryVote+Boost-5*(Difficulty-1)-Unrest/5);}}
  public int Interval {get{return (Mode==0?8192:Mode==1?4096:2048)*(Population>=250000?2:1);}}
  public static int Limit(int v){return Math.Max(0,Math.Min(100,v));}
  public void Print(string topic,string title,int tone){
@@ -37,7 +37,7 @@ public sealed partial class Council {
  }
  public void ClearDistricts(){Districts.Clear();Scores.Clear();Complaints.Clear();}
  public void CheckUnrest(){
-  int old=Unrest;
+  int old=Unrest;if(Round<EmergencyUntil)Unrest=Limit(Unrest-3);
   Unrest=Limit(Unrest+(Approval<30?7+Difficulty*2:Approval<45?2:Recovery>0?-9:-4));
   if(Policy==2)Unrest=Math.Max(0,Unrest-2);
   if(Recovery>0)Recovery--;
@@ -109,6 +109,7 @@ public sealed partial class Council {
  }
 }
 }
+
 
 
 

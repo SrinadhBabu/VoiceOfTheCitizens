@@ -30,7 +30,7 @@ public partial class CouncilSystem {
     panel.Length=curve.m_Length;panel.Center=Mathf.Clamp(t,5/curve.m_Length,1-5/curve.m_Length);
    }
   }
-  if(panel.Route!=null)PlanRoad(road);
+  if(panel.Route!=null&&panel.State.Unrest>=30)PlanRoad(road);
  }
 }
 public sealed partial class Panel {
@@ -39,7 +39,7 @@ public sealed partial class Panel {
  class Walker {public Transform body,left,right,board;public TextMesh label;}
  List<Walker> crowd=new List<Walker>();
  List<Material> palette=new List<Material>();
- Font type;float elapsed;int last;bool failed;
+ Font type;float elapsed;int last;bool failed,lastCampaign;
  public Vector3 Point(float t){float u=1-t;return Route[0]*(u*u*u)+Route[1]*(3*u*u*t)+Route[2]*(3*u*t*t)+Route[3]*(t*t*t);}
  Transform Part(Transform parent,int color,Vector3 size,float x,float y,float z){
   var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -83,16 +83,16 @@ public sealed partial class Panel {
   try{Animate();}catch(System.Exception ex){failed=true;Debug.LogException(ex);foreach(var w in crowd)w.body.gameObject.SetActive(false);}
  }
  void Animate(){
-  int n=Route==null?0:State.MarchSize();
+  avgFrame=Mathf.Lerp(avgFrame,Mathf.Clamp(Time.unscaledDeltaTime,.001f,.25f),.04f);if(!State.Adaptive||avgFrame<.027f)cap=16;else if(avgFrame>.045f)cap=6;else if(avgFrame>.034f)cap=10;bool voting=State.Campaign&&State.Unrest<30;if(voting!=lastCampaign){elapsed=0;lastCampaign=voting;}int n=Route==null?0:Mathf.Min(Mathf.Min(cap,State.CrowdBudget),voting?6:State.MarchSize());
   if(n==0){elapsed=0;last=MarchTick;if(crowd.Count==0)return;}
   var cam=Camera.main;
   if(cam==null||(Hall-cam.transform.position).sqrMagnitude>160000)n=0;
-  if(Route!=null&&State.Unrest>=30)elapsed+=Mathf.Clamp(MarchTick-last,0,128)/60f;if(n>0){if(crowd.Count<n)crowd.Add(Make(crowd.Count));}
+  if(Route!=null&&(State.Unrest>=30||voting))elapsed+=Mathf.Clamp(MarchTick-last,0,128)/60f;if(n>0){if(crowd.Count<n)crowd.Add(Make(crowd.Count));}
   last=MarchTick;
   for(int i=0;i<crowd.Count;i++){
    var w=crowd[i];if(w.body.gameObject.activeSelf!=(i<n))w.body.gameObject.SetActive(i<n);
    if(i>=n)continue;
-   float walk=Mathf.Max(0,9+i*.4f-elapsed*1.45f);
+   float walk=voting&&State.Polling?Mathf.Repeat(9+i*2-elapsed*1.3f,12):Mathf.Max(0,9+i*.4f-elapsed*1.45f);
    float t=Mathf.Clamp01(Center+((i/2-3.5f)*1.19f+(i%2==0?-walk:walk))/Length);
    Vector3 dir=(Point(t+.001f)-Point(t-.001f)).normalized;
    Vector3 side=Vector3.Cross(Vector3.up,dir);
@@ -103,10 +103,13 @@ public sealed partial class Panel {
    w.body.rotation=Quaternion.LookRotation(walk>0?dir*(i%2==0?1:-1):side);
    w.left.localRotation=Quaternion.Euler(step*29,0,0);w.right.localRotation=Quaternion.Euler(-step*29,0,0);
    w.board.rotation=cam.transform.rotation;
-   string slogan=State.Sign(i);if(w.label.text!=slogan)w.label.text=slogan;
+   string slogan=voting&&State.Polling?"VOTE\nHERE":voting?(i%2==0?"CIVIC\nLIST":"REFORM"):State.Sign(i);if(w.label.text!=slogan)w.label.text=slogan;
   }
  }
 }
 }
+
+
+
 
 
