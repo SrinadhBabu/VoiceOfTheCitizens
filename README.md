@@ -1,6 +1,12 @@
 # Voice of the Citizens
 
-[Paradox Mods • 173047](https://mods.paradoxplaza.com/mods/173047/Windows) · Cities: Skylines II · Windows · 1.0.0-rc1
+[Paradox Mods • 173047](https://mods.paradoxplaza.com/mods/173047/Windows) · Cities: Skylines II · Windows · 1.0.0-rc4
+
+[Feedback and bug reports](https://forum.paradoxplaza.com/forum/threads/voice-of-the-citizens.1956199/)
+
+## RC4 in Chirper
+
+Enable Chirper notifications and look for #CityTalk in the regular feed. Open City Hall → CityTalk → Discuss to reply or dislike a post. A sampled citizen represents the speaker, so the name may differ. Replies stay local to your city.
 
 What happens when you promise a new school, raise taxes to pay for it, then miss the deadline? Families remember. Your approval drops, the Gazette covers the broken promise, and you may face a tougher election.
 
@@ -38,7 +44,7 @@ History tracks recent decisions. Opinion charts the last 24 approval readings an
 
 Call a press conference, hold a public hearing or negotiate a settlement. A hearing earns 3 trust but costs 2 approval. A briefing can backfire when trust is low. Council votes let you switch between a neutral budget, investment grants and mediation. Hold a referendum on mediation or propose four weekly reviews of incentives for a selected district. Votes and incentives share a six-review cooldown.
 
-At 30 unrest, residents rally. At 65, a strike reduces business confidence. Below 40, workers return. When a City Hall building is recognized, a lightweight rally marker can appear over it. Protests and strikes are simulated. They do not spawn crowds, block roads or remove workers from their jobs.
+At 30 unrest, residents rally. At 65, a strike reduces business confidence. Below 40, workers return. Near a recognized City Hall, the mod can show temporary marchers with signs. It can request a temporary road closure on a connected street. Traffic rerouting remains experimental. Strikes do not remove workers from their jobs.
 
 ## Run for re-election
 
