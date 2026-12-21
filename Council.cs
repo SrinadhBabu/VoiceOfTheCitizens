@@ -14,7 +14,7 @@ public sealed partial class Council {
  int next;
  public void Tick(int population,int health,int happy,int[] counts){
   if(population<=0)return;
-  Round++;React(counts,happy);Population=population;Health=health;Happiness=happy;
+  Round++;Debate();React(counts,happy);Population=population;Health=health;Happiness=happy;
   Array.Copy(counts,Counts,6);
   for(int i=0;i<5;i++)Target[i]=1+(population-1)/ratio[i];
   Target[5]=Math.Max(10,population/500);
@@ -42,11 +42,13 @@ public sealed partial class Council {
   int old=Approval;Shift(points);
   int delta=Approval-old;
   Report=reason+"   "+(delta>0?"+":"")+delta+" approval";
-  Verdict(reason,delta); Log.Insert(0,"R"+Round+"   "+Services[Pending]+"   /   "+Report);
+  if(points<0){Cause=Pending;Unrest=Limit(Unrest+(Accepted?18:10));}else if(Cause==Pending){Cause=12;Unrest=Math.Max(0,Unrest-12);} Verdict(reason,delta); Log.Insert(0,"R"+Round+"   "+Services[Pending]+"   /   "+Report);
   if(Log.Count>6)Log.RemoveAt(6);
   Retry[Pending]=Round+12;next=Round+3;Pending=-1;Accepted=Deferred=false;
  }
 }}
+
+
 
 
 

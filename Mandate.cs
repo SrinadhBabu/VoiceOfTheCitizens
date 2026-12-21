@@ -48,15 +48,15 @@ public sealed partial class Council {
   if(Broken>LastBroken){Print("Accountability","Scandal over a missed promise. Council requests answers.",-1);LastBroken=Broken;}
  }
  public int Review(DateTime date){
-  int week=(int)(date.Ticks/TimeSpan.TicksPerDay/7);
+  CurrentYear=date.Year;int week=(int)(date.Ticks/TimeSpan.TicksPerDay/7);
   if(Election==0){Election=date.Year+4;Week=week;BaseKept=Kept;LastBroken=Broken;}
   if(date.Year>=Election){
    int adjustment=Pledge==0?0:Kept-BaseKept>=Pledge?5:-8;
-   Votes.Clear();int sum=0;
+   Votes.Clear();
    for(int i=0;i<Scores.Count;i++){
-    int vote=Limit(Scores[i]+adjustment);sum+=vote;Votes.Add(Districts[i]+"   "+vote+"%   /   "+(100-vote)+"%");
+    int vote=Limit(Scores[i]+adjustment);Votes.Add(Districts[i]+"   "+vote+"%   /   "+(100-vote)+"%");
    }
-   LastVote=Scores.Count==0?Limit(Poll+adjustment):sum/Scores.Count;
+   LastVote=Forecast(adjustment);
    bool win=LastVote>50;
    if(win)Wins++;else Losses++;
    Ban=!win&&Defeat?Round+16:0;
@@ -109,5 +109,7 @@ public sealed partial class Council {
  }
 }
 }
+
+
 
 

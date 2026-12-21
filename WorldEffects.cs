@@ -44,7 +44,7 @@ public partial class CouncilSystem {
   d.m_HouseholdSpawnSpeedFactor=written;EntityManager.SetComponentData(e,d);
  }
  void LocateHall(){
-  panel.HasHall=false;
+  RoadGuard.Target=Entity.Null;panel.HasHall=false;panel.Route=null;
   if(panel.State.Unrest<30)return;
   var prefabs=World.GetExistingSystemManaged<PrefabSystem>();
   if(prefabs==null)return;
@@ -56,7 +56,7 @@ public partial class CouncilSystem {
     if(title==null||title.Replace(" ","").IndexOf("CityHall",System.StringComparison.OrdinalIgnoreCase)<0)continue;
     var t=EntityManager.GetComponentData<Game.Objects.Transform>(e);
     panel.Hall=new Vector3(t.m_Position.x,t.m_Position.y+8,t.m_Position.z);
-    panel.HasHall=true;break;
+    panel.HasHall=true;try{FindWalk(e);}catch(System.Exception ex){Debug.LogException(ex);}break;
    }
   }
  }
@@ -68,8 +68,12 @@ public sealed partial class Panel {
   var camera=Camera.main;if(camera==null)return;
   var point=camera.WorldToScreenPoint(Hall);if(point.z<=0||point.z>2000)return;
   float x=point.x/scale-85,y=(Screen.height-point.y)/scale-54;
-  Fill(x,y,170,54,navy);Text(x+9,y+1,155,s.Strike==1?"WORKERS ON STRIKE":"CITY HALL RALLY",13,rose,true);
-  for(int j=0;j<s.Unrest/7;j++){float dx=x+7+j*11,dy=y+28+Mathf.Sin(j+Time.unscaledTime*2)*2;Fill(dx,dy,7,6,gold);Fill(dx-1,dy+7,9,12,rose);}
+  Fill(x,y,206,54,navy);Text(x+9,y+1,195,Closed?"ROAD BLOCKADE":"CITY HALL RALLY",13,rose,true);
+  Text(x+9,y+24,193,Route==null?"No sidewalk":s.Sign(0).Replace("\n"," "),12,gold,true);
  }
 }
 }
+
+
+
+

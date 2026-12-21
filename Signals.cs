@@ -90,9 +90,12 @@ public partial class CouncilSystem {
  }
 }
 public sealed partial class Council {
- public void Signal(string topic,string note,int delta){Shift(delta);Print(topic,note,System.Math.Sign(delta));}
+ public void Signal(string topic,string note,int delta){int k=System.Array.IndexOf(new[]{"Clean air","Traffic","Transit","Housing","Power","Safety"},topic);if(k>=0){if(delta<0)Cause=k==5?3:6+k;else if(Cause==(k==5?3:6+k))Cause=12;}Shift(delta);Print(topic,note,System.Math.Sign(delta));}
 }
 }
+
+
+
 
 
 

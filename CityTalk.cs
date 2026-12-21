@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 namespace CivicVoice {
-[Serializable] public class Message {
+[Serializable] public partial class Message {
  public string Group,Body;
  public int Turn,Tone;
 }
@@ -36,7 +36,7 @@ public sealed partial class Council {
   for(int i=0;i<4;i++){
    if(taxesReady&&rates[i]!=Rates[i]){
     int diff=rates[i]-Rates[i];
-    swing-=diff;
+    swing-=diff;if(diff>0)Cause=11;else if(Cause==11)Cause=12;
     Print(TaxNames[i],"Tax desk reports "+TaxNames[i]+" rate at "+rates[i]+"%.",-Math.Sign(diff));Post(6+i,-Math.Sign(diff),TaxNames[i]+" tax went from "+Rates[i]+"% to "+rates[i]+"%. "+(diff>0?"That hits our wallets.":"We have more room in the budget."));
    }
    Rates[i]=rates[i];
@@ -88,5 +88,7 @@ public sealed partial class Council {
   Post(Pending,step>0?1:-1,line+" Approval "+Signed(delta)+".");
  }
 }}
+
+
 
 

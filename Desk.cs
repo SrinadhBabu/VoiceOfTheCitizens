@@ -2,20 +2,11 @@ using UnityEngine;
 namespace CivicVoice {
 public sealed partial class Panel {
  float zoom=1;
- int area;string lastHeadline;float expiry;
+ int area;
  static readonly string[] sections={"Gazette","Districts","Election","Council","Impact","Options"};
  static readonly string[] modes={"Eco","Balanced","Immersive"},levels={"Relaxed","Standard","Hard"};
  static readonly string[] people={"Jo / Teacher","Ari / Gardener","Lee / Firefighter","Robin / Clerk","Dev / Nurse","Sam / Social worker","Ira / Driver","Theo / Grocer","Lin / Machinist","Anya / Analyst","Alex / Reporter"};
  static readonly string[] policies={"Neutral","Trade grants","Mediation"};
- void Alerts(Council s){
-  if(s.News.Count==0)return;
-  if(lastHeadline!=s.News[0]){lastHeadline=s.News[0];expiry=lastHeadline.StartsWith("R"+s.Round+" ")?Time.unscaledTime+6:0;}
-  if(!open&&Time.unscaledTime<expiry){
-   Fill(16,118,434,74,navy);Fill(16,118,4,74,gold);
-   Text(30,121,408,"BREAKING    /    "+Short(s.City),13,gold,true);
-   Text(30,144,408,s.News[0],14,white,false,44);
-  }
- }
  void Nav(Council s){
   for(int i=0;i<6;i++)if(Btn(20+83*i,610,81,39,sections[i],tab==5+i?mint:slate,tab==5+i?navy:white,13)){tab=5+i;page=0;confirm=0;}
   if(Btn(399,16,32,32,"-",slate,white))zoom=Mathf.Max(.75f,zoom-.1f);
@@ -54,13 +45,7 @@ public sealed partial class Panel {
     if(s.Ban<=s.Round&&(s.LastMeeting<0||s.Round-s.LastMeeting>=6))s.Agenda=area+1;s.Act(6);
    }
    Text(22,480,487,s.Decision,13,muted);
-  }else if(tab==7){
-   Row(221,"Election "+s.Election+"    /    Civic List "+s.Poll+"%    vs    Morgan Vale, Reform "+(100-s.Poll)+"%",s.Result);
-   Row(291,"Career    /    "+s.Wins+" wins    "+s.Losses+" losses    "+(s.Legacy+s.Kept*2-s.Broken)+" legacy","Badges    "+(s.Kept>=1?"Promise keeper  ":"")+(s.Wins>=1?"Elected  ":"")+(s.Wins>=3?"Three terms":""));
-   Row(361,"Campaign   /   "+(s.Pledge==0?"No pledge":(s.Kept-s.BaseKept)+" of 2 promises kept"),"Gain 3 poll points now. Keep two new promises for +5 on election day or lose 8.");
-   if(Btn(20,433,496,39,"Launch campaign",slate,mint))s.Act(0);
-   Text(22,480,485,s.Decision,14,muted);
-  }else if(tab==8){
+  }else if(tab==7){Ballot(s);}else if(tab==8){
    Text(22,222,490,"CITY HALL   /   "+policies[s.Policy]+"    /    Unrest "+s.Unrest+"%"+(s.Strike==1?"    STRIKE":""),15,s.Unrest>=30?rose:mint,true);
    Pair(255,"Negotiate settlement","Press conference",1,s);
    Pair(301,"Public hearing","Council vote: next policy",3,s);
@@ -92,6 +77,7 @@ public sealed partial class Panel {
  }
 }
 }
+
 
 
 
