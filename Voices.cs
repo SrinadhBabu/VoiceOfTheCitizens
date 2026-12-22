@@ -20,7 +20,7 @@ public partial class Message {
  new[]{"working conditions","strike talks","lost wages"},
  new[]{"the detour","bus delays","emergency access"},
  new[]{"the deadline","the promised work","public progress reports"}};
- static readonly string[] prompts={
+ static readonly string[] interests={"students","park users","first responders","night staff","patients","families","drivers","retailers","shift crews","commuters"};static readonly string[] prompts={
  "Can we get figures on {0} for our district?",
  "I work nights. Does the plan for {0} cover us too?",
  "Who is responsible for {0} at City Hall?",
@@ -49,9 +49,9 @@ public partial class Message {
   int seed=Turn;foreach(char c in Body)seed=unchecked(seed*31+c);
   var pool=mayor?answers:prompts;
   for(int i=0;i<pool.Length*3;i++){
-   int j=((seed&65535)+Replies.Count*7+i*5)%(pool.Length*3);
+   int j=((seed&65535)+speaker*11+Replies.Count*7+i*5)%(pool.Length*3);
    string line=string.Format(pool[j%pool.Length],topics[k][j/pool.Length]);
-   if(recent!=null&&recent.Contains(line)||Replies.Exists(x=>x.Text==line))continue;
+   if(!mayor&&i<2&&Replies.Count%3==0)line="What does the plan for "+topics[k][j/pool.Length]+" mean for "+interests[speaker]+"?";if(recent!=null&&recent.Contains(line)||Replies.Exists(x=>x.Text==line))continue;
    if(Comment(speaker,parent,line)){if(recent!=null)recent.Add(line);return;}
   }
   if(recent!=null)Respond(speaker,parent,mayor,null);

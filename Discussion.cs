@@ -43,7 +43,7 @@ namespace CivicVoice {
     w.Write(p.Previewed);w.Write(p.Up);w.Write(p.Down);w.Write(p.Mine);w.Write(p.Replies.Count);
     foreach(var a in p.Replies){w.Write(a.Author);w.Write(a.Parent);w.Write(a.Text);}
    }
-  }
+  WriteCity(w);}
   public void LoadThreads(BinaryReader r){
    string tag=r.ReadString();if(tag=="T4"){LastOrder=Num(r,-20,Round);EmergencyUntil=LastOrder+4;LastDebate=Num(r,-1,10004);CrowdLimit=Num(r,6,16);Adaptive=r.ReadBoolean();}if(tag=="T3"||tag=="T4")Cause=Num(r,0,12);else if(tag!="T2")throw new InvalidDataException();
    CurrentYear=Num(r,0,9999);Num(r,Feed.Count,Feed.Count);
@@ -51,10 +51,11 @@ namespace CivicVoice {
     if(tag=="T4")p.Previewed=Num(r,0,10);p.Up=Num(r,0,10000);p.Down=Num(r,0,10000);p.Mine=Num(r,-1,1);
     for(int i=Num(r,0,10);i>0;i--)if(!p.Comment(Num(r,0,10),Num(r,-1,p.Replies.Count-1),r.ReadString()))throw new InvalidDataException();
    }
-   if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException();
+   if(r.BaseStream.Position<r.BaseStream.Length)ReadCity(r);else LastKept=Kept;if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException();
   }
  }
 }
+
 
 
 

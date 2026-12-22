@@ -15,14 +15,14 @@ public sealed class ChirpQueue {
  public string PreviewBody;
  int lastRound=-1;
  public void Replies(Council s){
-  if(lastRound==s.Round)return;
+  if(lastRound==s.Round||Preview!=null)return;
   lastRound=s.Round;
   for(int i=0;i<s.Feed.Count&&i<12;i++){
    var p=s.Feed[i];int age=s.Round-p.Turn;
    if(age<1||age>6||p.Replies.Count<2||p.Body.Contains("   Approval "))continue;
    var a=p.Replies[p.Replies.Count-1];
    if(a.Author==10||p.Previewed>=p.Replies.Count)continue;
-   if(p.Previewed>0&&(a.Parent<0||p.Replies[a.Parent].Author!=10))continue;
+   if(p.Previewed>0&&p.Replies.Count-p.Previewed<3&&(a.Parent<0||p.Replies[a.Parent].Author!=10))continue;
    Preview=p;PreviewBody="Reply to R"+p.Turn+" / "+p.Group+" / "+a.Text;
    p.Previewed=p.Replies.Count;break;
   }
@@ -80,7 +80,7 @@ public partial class CouncilSystem {
   if(panel==null||failures>0&&ticks<nextChirp)return;
   try{
    var s=panel.State;
-   if(s!=watched){ClearChirps();outgoing.Watch(s.Feed,true);watched=s;nextChirp=ticks;}
+   if(!s.Alerts){if(shown.Count>0)ClearChirps();outgoing.Watch(s.Feed,true);s.Delivery="Off";return;}if(s!=watched){ClearChirps();outgoing.Watch(s.Feed,true);watched=s;nextChirp=ticks;}
    else {outgoing.Watch(s.Feed,false);outgoing.Replies(s);}
    for(int i=shown.Count-1;i>=0;i--){
     var e=shown[i];
@@ -90,13 +90,13 @@ public partial class CouncilSystem {
     if(e.reply)continue;if(liked!=e.liked)e.post.Mine=liked?1:0;
     e.liked=e.post.Mine==1;
     if(liked!=e.liked||data.m_Likes!=(uint)e.post.Up){
-     data.m_Flags=e.liked?Flags.Liked:(Flags)0;
+     data.m_Flags=e.liked?data.m_Flags|Flags.Liked:data.m_Flags&~Flags.Liked;
      data.m_Likes=data.m_TargetLikes=(uint)e.post.Up;
      EntityManager.SetComponentData(e.id,data);
     }
    }
-   if(outgoing.Pending.Count>0)s.Delivery=outgoing.Pending.Count+" queued";bool preview=outgoing.Pending.Count==0;if(ticks<nextChirp||preview&&outgoing.Preview==null)return;
-   nextChirp=ticks+512;
+   if(outgoing.Pending.Count>0)s.Delivery=outgoing.Pending.Count+" queued";bool preview=outgoing.Pending.Count==0||outgoing.Preview!=null&&serial%3==2;if(ticks<nextChirp||preview&&outgoing.Preview==null)return;
+   nextChirp=ticks+(s.Mode==0?768:384);
    var msg=preview?outgoing.Preview:outgoing.Pending[0];
    if(!s.Feed.Contains(msg)){if(preview)outgoing.Preview=null;else outgoing.Pending.RemoveAt(0);return;}
    var ps=World.GetExistingSystemManaged<PrefabSystem>();

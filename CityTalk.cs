@@ -28,8 +28,8 @@ public sealed partial class Council {
  }
  void Shift(int delta){
   int old=Approval;Approval=Math.Min(100,Math.Max(0,Approval+delta));
-  if(old>=30&&Approval<30)Post(10,-1,"Residents launch a protest. Restore approval to 30% to end it.");
-  if(old<30&&Approval>=30)Post(10,1,"The protest has ended. Residents are willing to talk again.");
+  if(old>=30&&Approval<30)Post(10,-1,"Residents launch a protest. Reduce unrest below 30 to clear the square.");
+  if(old<30&&Approval>=30)Post(10,1,"Approval is recovering. Residents are willing to talk again.");
  }
  public void TaxReview(int[] rates){
   int swing=0;

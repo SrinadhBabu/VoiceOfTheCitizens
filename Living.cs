@@ -37,7 +37,7 @@ public sealed partial class Council {
   if(Policy==1&&Trust<35&&Broken>0){Headline="Grant inquiry opens after a missed pledge";Trust=Limit(Trust-2);Shift(-2);}else if(Broken>Kept&&Trust<40){Headline="Reporters question missed deadlines";Trust=Limit(Trust-1);}
   else if(HousingStress>=35){Headline="Housing groups demand rent relief";Cause=5;Unrest=Limit(Unrest+6);}
   else if(Strike!=0)Headline="Workers seek a settlement";
-  else if(Campaign)Headline="Reform challenges the mayor to a debate";
+  else if(Campaign)Headline="" + Leaders[Rival]+" challenges the mayor to a debate";
   else if(Kept>Broken&&Approval>=65){Headline="Residents celebrate completed projects";Unrest=Limit(Unrest-3);}
   else return;
   string update=Headline+" in "+City+".";if(!Feed.Exists(post=>post.Body==update))Print("Local news",update,Headline.StartsWith("Residents celebrate")?1:-1);

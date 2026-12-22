@@ -56,7 +56,7 @@ public sealed partial class Panel {
    int pct=s.Forecast(adj);
    Text(22,258,490,s.Election==0?"Waiting for the calendar":s.CurrentYear+"     /     Election year "+s.Election+"     /     "+(pct>50?"Leading":"Needs "+(51-pct)+" points"),16,gold,true);
    Text(22,290,250,"You / Civic List   "+pct+"%",15,mint,true);
-   Text(274,290,242,"Morgan Vale / Reform   "+(100-pct)+"%",15,rose,true);
+   Text(274,290,242,""+Council.Leaders[s.Rival]+" / Reform   "+(100-pct)+"%",15,rose,true);
    Fill(22,321,492,10,rose);Fill(22,321,492*pct/100f,10,mint);Fill(267,318,2,16,white);
    Text(22,335,490,"If voting ended today   /   "+s.Scores.Count+" districts   /   Pledge "+SignedBallot(adj),13,muted);
    Row(367,s.Pledge==0?"Campaign offer":"Promises kept   "+(s.Kept-s.BaseKept)+" of 2","Campaign for +3 poll points. Keep two new promises for +5 at the ballot or lose 8.");
@@ -65,7 +65,7 @@ public sealed partial class Panel {
    else Text(22,438,490,adj>0?"Pledge met. Keep your lead.":"Accept and complete petitions before election day.",14,gold,true);
    Text(22,481,488,s.Result,14,white);
   }else if(ballotTab==1){
-   Row(260,"Local ballot every four game years","Votes are local. December queues use simulated figures at a school, post facility or City Hall when a sidewalk is available.");
+   Row(260,"Local ballot every four game years","Votes are local. December queues use simulated figures at City Hall and a welfare office with sidewalk access.");
    Row(327,"What changes your poll?","Approval counts three times, trust twice and happiness once. Unrest and difficulty also affect support.");
    Row(394,"How votes are counted","Up to 64 districts count equally. Sites, air quality and incentives affect support. With no districts the city poll decides.");
    Text(22,464,490,"Win with 51% or more. Ties favor Reform. Optional defeat penalty locks council actions for 16 rounds.",14,gold,false,49);
