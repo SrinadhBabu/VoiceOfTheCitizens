@@ -3,11 +3,11 @@ using Game.Modding;
 using Unity.Entities;
 using UnityEngine;
 using B=Game.Buildings;
-[assembly:System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly:System.Reflection.AssemblyVersion("3.0.0.0")]
 [assembly:System.Reflection.AssemblyTitle("Voice of the Citizens")]
 namespace CivicVoice {
 public sealed class Mod:IMod {
- public void OnLoad(UpdateSystem updates){RoadGuard.Register(updates);updates.UpdateBefore<CityTalkDelivery,Game.UI.InGame.ChirperUISystem>(SystemUpdatePhase.UIUpdate);updates.UpdateBefore<BeforeCouncilSave,Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);updates.UpdateAt<CouncilSystem>(SystemUpdatePhase.GameSimulation);}
+ public void OnLoad(UpdateSystem updates){RoadGuard.Register(updates);updates.UpdateAt<CityTalkBindings>(SystemUpdatePhase.UIUpdate);updates.UpdateBefore<CityTalkDelivery,Game.UI.InGame.ChirperUISystem>(SystemUpdatePhase.UIUpdate);updates.UpdateBefore<BeforeCouncilSave,Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);updates.UpdateAt<CouncilSystem>(SystemUpdatePhase.GameSimulation);}
  public void OnDispose(){CouncilSystem.RemovePanel();}
 }
 public partial class CouncilSystem:GameSystemBase {
@@ -25,7 +25,7 @@ public partial class CouncilSystem:GameSystemBase {
   });
  }
  protected override void OnCreate(){
-  base.OnCreate();SetupChirps();Setup();CreateEffects();
+  base.OnCreate();SetupChirps();Setup30();Setup();CreateEffects();
   city=GetEntityQuery(ComponentType.ReadOnly<Game.City.Population>());
   queries=new[]{CountOf(ComponentType.ReadOnly<B.School>()),CountOf(ComponentType.ReadOnly<B.Park>()),
    CountOf(ComponentType.ReadOnly<B.FireStation>()),CountOf(ComponentType.ReadOnly<B.PoliceStation>()),CountOf(ComponentType.ReadOnly<B.Hospital>()),
@@ -33,21 +33,21 @@ public partial class CouncilSystem:GameSystemBase {
  }
  public static void RemovePanel(){if(panel!=null)Object.Destroy(panel.gameObject);panel=null;}
  protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode){
-  ForgetChirps();ResetRoad();UndoDemand();suspended=false;conflict=false;evictions=0;base.OnGameLoadingComplete(purpose,mode);RemovePanel();ticks=0;ResetSignals();
+  ForgetChirps();ResetRoad();UndoDemand();suspended=false;conflict=false;evictions=0;base.OnGameLoadingComplete(purpose,mode);RemovePanel();ticks=0;Reset30();ResetSignals();
  }
- protected override void OnDestroy(){ClearChirps();ForgetChirps();ResetRoad();UndoDemand();RemovePanel();base.OnDestroy();}
+ protected override void OnDestroy(){Before30();ForgetChirps();ResetRoad();UndoDemand();RemovePanel();base.OnDestroy();}
  protected override void OnUpdate(){
   if(suspended)return;
   try{RunReview();}catch(System.Exception ex){
-   ResetRoad();suspended=true;
+   Restore30();ResetRoad();suspended=true;
    Debug.LogException(ex);
    if(panel!=null){panel.State.Treasury=panel.State.Growth=false;panel.State.Notice="Reviews paused after an error. See Player.log.";panel.State.Print("City Hall","Reviews paused after an error. See Player.log.",-1);}
    UndoDemand();
   }
  }
  void RunReview(){
-  if(panel!=null)panel.MarchTick++;CheckHomes();if(edited!=Entity.Null&&(panel==null||!panel.State.Growth))UndoDemand();if(ticks++%(panel==null?4096:panel.State.Interval)!=0)return;long started=System.Diagnostics.Stopwatch.GetTimestamp();
-  if(panel==null){var go=new GameObject("Voice of the Citizens");Object.DontDestroyOnLoad(go);panel=go.AddComponent<Panel>();panel.Tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();}
+  if(panel!=null){panel.MarchTick++;if(strikeLine!=Entity.Null&&!panel.State.SlowTransit)Restore30();}CheckHomes();if(edited!=Entity.Null&&(panel==null||!panel.State.Growth))UndoDemand();if(ticks++%(panel==null?4096:panel.State.Interval)!=0)return;long started=System.Diagnostics.Stopwatch.GetTimestamp();
+  if(panel==null){var go=new GameObject("Voice of the Citizens");Object.DontDestroyOnLoad(go);panel=go.AddComponent<Panel>();panel.Focus30=target=>{if(EntityManager.Exists(target))World.GetExistingSystemManaged<Game.UI.InGame.SelectedInfoUISystem>()?.Focus(target);};panel.Tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();}
   if(city.CalculateEntityCount()!=1){panel.State.Report="City data unavailable";return;}
   var p=EntityManager.GetComponentData<Game.City.Population>(city.GetSingletonEntity());
   for(int i=0;i<6;i++)counts[i]=queries[i].CalculateEntityCount();
@@ -56,7 +56,7 @@ public partial class CouncilSystem:GameSystemBase {
   if(cfg!=null&&!string.IsNullOrWhiteSpace(cfg.cityName)){
    panel.State.Identify(cfg.cityName);
    if(!restored){tracked=panel.State.City;restored=true;var root=System.IO.Path.Combine(Application.persistentDataPath,"MandateAuto");
-    if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice20","CivicVoice11")))panel.State=panel.State.Restore(root,false,true);else if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice20","CivicVoice"))){var old=panel.State.Restore(root,true);panel.State=old;}else if(System.IO.File.Exists(panel.State.FileFor(root))){var candidate=panel.State.Restore(root);autoSafe=candidate!=panel.State;panel.State=candidate;}}
+    if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice30","CivicVoice20")))panel.State=panel.State.Restore(root,false,false,true);else if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice30","CivicVoice11")))panel.State=panel.State.Restore(root,false,true);else if(!System.IO.File.Exists(panel.State.FileFor(root))&&System.IO.File.Exists(panel.State.FileFor(root).Replace("CivicVoice30","CivicVoice"))){var old=panel.State.Restore(root,true);panel.State=old;}else if(System.IO.File.Exists(panel.State.FileFor(root))){var candidate=panel.State.Restore(root);autoSafe=candidate!=panel.State;panel.State=candidate;}}
    tracked=panel.State.City;
   }
   var tax=World.GetExistingSystemManaged<Game.Simulation.TaxSystem>();
@@ -74,7 +74,7 @@ public sealed partial class Panel:MonoBehaviour {
  static readonly Color navy=C(13,29,45),slate=C(27,49,69),mint=C(85,230,196),muted=C(180,202,217),gold=C(255,204,114),white=C(244,250,255),rose=C(255,163,158);
  static Color C(int r,int g,int b){return new Color(r/255f,g/255f,b/255f,1);}
  static readonly string[] tabs={"Petition","Services","History","CityTalk","Opinion"};
- bool open; int tab=3,page,confirm; float until;
+ bool open; int tab=13,page,confirm; float until;
  Rect pos=new Rect(18,119,536,664);
  GUIStyle label,window;
  static void Fill(float x,float y,float w,float h,Color c){
@@ -92,9 +92,9 @@ public sealed partial class Panel:MonoBehaviour {
   label.alignment=TextAnchor.MiddleCenter;Text(x,y,w,title,size,fg,true,h);label.alignment=TextAnchor.MiddleLeft;
   return GUI.Button(r,GUIContent.none,GUIStyle.none);
  }
- void OnGUI(){if(Secondary)return;
+ void OnGUI(){if(Secondary||State==null||Event.current==null||Screen.width<1||Screen.height<1)return;
   if(Tools!=null&&Tools.activeTool!=null&&!(Tools.activeTool is Game.Tools.DefaultToolSystem))return;
-  if(label==null){label=new GUIStyle(GUI.skin.label){padding=new RectOffset(),alignment=TextAnchor.MiddleLeft,richText=false,wordWrap=true};window=new GUIStyle(GUIStyle.none);}
+  if(label==null||window==null){var skin=GUI.skin;if(skin==null||skin.label==null)return;label=new GUIStyle(skin.label){padding=new RectOffset(),alignment=TextAnchor.MiddleLeft,richText=false,wordWrap=true};window=new GUIStyle(GUIStyle.none);}
   var old=GUI.matrix;
   float scale=Mathf.Min(Screen.height/960f,Screen.width/1050f)*zoom;
   GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -102,7 +102,7 @@ public sealed partial class Panel:MonoBehaviour {
    bool active=State.Pending>=0;
    if(Btn(16,68,240,40,"City hall   /   "+State.Approval+"%   /   "+State.Unread+" new",navy,active?gold:white))open=!open;
    Fill(16,68,5,40,active?gold:mint);
-   Rally(State,scale);if(Branch!=null)Branch.Rally(State,scale);if(!open)return;
+   Overlay30(scale);Rally(this,State,scale);if(Branch!=null)Rally(Branch,State,scale);if(!open)return;
    pos.x=Mathf.Clamp(pos.x,0,Screen.width/scale-pos.width);
    pos.y=Mathf.Clamp(pos.y,0,Screen.height/scale-pos.height);
    pos=GUI.Window(GetInstanceID(),pos,Draw,"",window);
@@ -111,9 +111,9 @@ public sealed partial class Panel:MonoBehaviour {
  void Draw(int id){
   Council s=State;
   Fill(0,0,536,664,navy);Fill(0,0,536,4,mint);
-  if(expanded&&selected!=null&&s.Feed.Contains(selected)){Sidebar(s);GUI.DragWindow(new Rect(0,0,380,66));return;}expanded=false;Text(22,16,236,"Living City  /  2.0 beta",18,white,true,32);
+  if(expanded&&selected!=null&&s.Feed.Contains(selected)){Sidebar(s);GUI.DragWindow(new Rect(0,0,380,66));return;}expanded=false;Text(22,16,236,"Living Society  /  3.0",18,white,true,32);
   if(Btn(478,16,36,32,"X",slate,muted))open=false;
-  if(Btn(266,16,126,32,"Civic hub",mint,navy,14))tab=12;if(Btn(393,51,120,26,"City pulse",slate,mint,13))tab=11;Text(22,49,366,Short(s.City)+"    /    "+s.Population.ToString("N0")+" residents    /    R"+s.Round,14,muted,true);
+  if(Btn(266,16,126,32,"Civic hub",mint,navy,14))tab=12;if(Btn(263,51,124,26,"Society",tab==13?mint:slate,tab==13?navy:white,13))tab=13;if(Btn(393,51,120,26,"City pulse",slate,mint,13))tab=11;Text(22,49,231,Short(s.City)+"   /   R"+s.Round,14,muted,true);
   Fill(20,85,496,73,slate);
   Text(34,93,180,"Mayor approval",15,white,true);
   Text(186,92,65,s.Approval+"%",19,mint,true);
@@ -126,7 +126,7 @@ public sealed partial class Panel:MonoBehaviour {
    if(Btn(x,174,99,38,tabs[i],tab==i?slate:navy,tab==i?mint:muted)){tab=i;page=0;confirm=0;}
    if(tab==i)Fill(x,210,99,2,mint);
   }
-  if(tab==12)Hub(s);else if(tab==11)LivePanel(s);else if(tab>=5)Desk(s);else if(tab==3)Talk(s);
+  if(tab==13)Draw30(s);else if(tab==12)Hub(s);else if(tab==11)LivePanel(s);else if(tab>=5)Desk(s);else if(tab==3)Talk(s);
   else if(tab==4)Opinion(s);
   else if(tab==1){
    Text(23,220,285,"CITYWIDE COUNTS",13,muted,true);Text(310,220,145,"NOW  /  TARGET",13,muted,true);

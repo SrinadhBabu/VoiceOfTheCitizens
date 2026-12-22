@@ -57,7 +57,7 @@ public partial class CouncilSystem {
   LocatePrimary();
   if(panel.Branch!=null){panel.Branch.Route=null;panel.Branch.HasHall=false;}
   var s=panel.State;
-  if(!s.Figures||s.Unrest<30&&!s.Campaign&&!s.Celebrating)return;
+  if(!s.Assembly)return;
   try{
    if(s.Polling&&panel.Route==null&&!PollSite(queries[0],"School",panel))PollSite(postOffices,"Post facility",panel);
    if(welfare.IsEmptyIgnoreFilter)return;
@@ -74,7 +74,7 @@ public partial class CouncilSystem {
   RoadGuard.Target=Entity.Null;panel.HasHall=false;panel.Route=null;
     panel.SiteName="City Hall";
   if(panel.State.Unrest<30){
-   if(!panel.State.Campaign&&!panel.State.Celebrating)return;
+   if(!panel.State.Assembly)return;
    try{
     if(panel.State.Polling&&admin.IsEmptyIgnoreFilter&&PollSite(queries[0],"School",panel))return;
     if(panel.State.Polling&&admin.IsEmptyIgnoreFilter&&PollSite(postOffices,"Post facility",panel))return;
@@ -97,14 +97,14 @@ public partial class CouncilSystem {
 }
 public sealed partial class Panel {
  public string SiteName="City Hall";public Vector3 Hall;public bool HasHall;
- void Rally(Council s,float scale){
-  if(!s.Figures||!HasHall||s.Unrest<30&&!s.Campaign&&!s.Celebrating||Event.current.type!=EventType.Repaint)return;
+ void Rally(Panel site,Council s,float scale){
+  if(site==null||label==null||!s.Figures||!site.HasHall||!s.Assembly||Event.current.type!=EventType.Repaint)return;
   var camera=Camera.main;if(camera==null)return;
-  var point=camera.WorldToScreenPoint(Hall);if(point.z<=0||point.z>2000)return;
+  var point=camera.WorldToScreenPoint(site.Hall);if(point.z<=0||point.z>2000)return;
   float x=point.x/scale-85,y=(Screen.height-point.y)/scale-54;
-  if(s.Unrest<30){Fill(x,y,206,54,navy);Text(x+8,y,190,s.Celebrating?"CELEBRATION":s.Polling?"POLLING SITE":"CAMPAIGN RALLY",13,mint,true);Text(x+8,y+23,190,SiteName+" / simulated",12,white);return;}
-  Fill(x,y,206,54,navy);Text(x+9,y+1,195,Closed?"ROAD BLOCKADE":Secondary?"WELFARE RALLY":"CITY HALL RALLY",13,rose,true);
-  Text(x+9,y+24,193,Route==null?"No sidewalk":s.Sign(0).Replace("\n"," "),12,gold,true);
+  if(s.Unrest<30){Fill(x,y,206,54,navy);Text(x+8,y,190,s.Memorial?"MEMORIAL":s.Celebrating?"CELEBRATION":s.Polling?"POLLING SITE":"CAMPAIGN RALLY",13,mint,true);Text(x+8,y+23,190,site.SiteName+" / simulated",12,white);return;}
+  Fill(x,y,206,54,navy);Text(x+9,y+1,195,site.Closed?"ROAD BLOCKADE":site.Secondary?"WELFARE RALLY":"CITY HALL RALLY",13,rose,true);
+  Text(x+9,y+24,193,site.Route==null?"No sidewalk":s.Sign(0).Replace("\n"," "),12,gold,true);
  }
 }
 }

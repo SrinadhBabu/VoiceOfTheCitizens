@@ -33,7 +33,7 @@ public sealed partial class Council {
   }return result;
  }
  public void District(string name,int amenities,int pollution){
-  Complaints.Add(pollution>20?"The air needs attention. We want cleaner streets.":amenities<2?"We need more public facilities nearby.":"The local amenities make daily life easier.");Districts.Add(name);Scores.Add(Limit(Poll+Math.Min(8,amenities*2)-6-pollution/10+(Agenda==Districts.Count&&Bonus>0?8:0)));
+  Air[Districts.Count]=pollution;Complaints.Add(pollution>20?"The air needs attention. We want cleaner streets.":amenities<2?"We need more public facilities nearby.":"The local amenities make daily life easier.");Districts.Add(name);Scores.Add(Limit(Poll+Math.Min(8,amenities*2)-6-pollution/10+(Agenda==Districts.Count&&Bonus>0?8:0)));
  }
  public void ClearDistricts(){Districts.Clear();Scores.Clear();Complaints.Clear();}
  public void CheckUnrest(){
@@ -70,7 +70,7 @@ public sealed partial class Council {
   Weekly=date.ToString("dd MMM yyyy")+"   Approval "+Approval+"%   Trust "+Trust+"%   Unrest "+Unrest;
   Print("Weekly report",Weekly,Approval>=60?1:Approval<40?-1:0);
   if(Bonus>0)Bonus--;
-  return Treasury?Balance:0;
+  return Treasury?Math.Max(-5000,Balance-CivicCost):0;
  }
  public void Act(int a){
   if(Ban>Round){Decision="Caretaker term until R"+Ban;return;}

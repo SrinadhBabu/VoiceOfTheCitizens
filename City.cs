@@ -32,7 +32,7 @@ public sealed partial class Council {
   if(Ban>Round){Bulletin="Caretaker term until R"+Ban;return;}
   if(action==0){
    if(Round-LastMotion<6){Bulletin="Council returns at R"+(LastMotion+6);return;}
-   int yes=0;for(int i=0;i<5;i++)if(Bloc(i)>=45)yes++;
+   int yes=0;for(int i=0;i<5;i++)if(Bloc(i)>=45||Alliance==i)yes++;
    LastMotion=Round;if(yes>=3){Policy=2;Unrest=Limit(Unrest-6);}
    ReportEvent("Mediation "+(yes>=3?"approved. Unrest -6.":"rejected.")+" Votes in favor "+yes+"/5.",yes>=3?1:-1);return;
   }
@@ -103,14 +103,14 @@ public sealed partial class Council {
   w.Write("LC2");
   foreach(int x in new[]{Signatures,PetitionStart,LastEvent,RecallAt,RecallLock,Inquiry,Parade,LastKept,LastViral,LastSpeech,PressUntil,LastInquiry,Patrol,LastMotion})w.Write(x);
   w.Write(Figures);w.Write(Closures);w.Write(Alerts);w.Write(RecallEnabled);
-  foreach(var a in new[]{Tension,HistoryVotes,Ballots}){w.Write(a.Count);foreach(int x in a)w.Write(x);}w.Write(VoteTotal);
+  foreach(var a in new[]{Tension,HistoryVotes,Ballots}){w.Write(a.Count);foreach(int x in a)w.Write(x);}w.Write(VoteTotal);Save30(w);
  }
  public void ReadCity(BinaryReader r){
   if(r.ReadString()!="LC2")throw new InvalidDataException();
   Signatures=Num(r,0,int.MaxValue);PetitionStart=Num(r,-1,5);LastEvent=Num(r,-20,Round);RecallAt=Num(r,0,Round+4);RecallLock=Num(r,0,Round+32);Inquiry=Num(r,0,Round+6);Parade=Num(r,0,Round+4);LastKept=Num(r,0,int.MaxValue);LastViral=Num(r,-10,Round);LastSpeech=Num(r,-10,Round);PressUntil=Num(r,0,Round+3);LastInquiry=Num(r,0,int.MaxValue);Patrol=Num(r,0,Round+4);LastMotion=Num(r,-10,Round);
   Figures=r.ReadBoolean();Closures=r.ReadBoolean();Alerts=r.ReadBoolean();RecallEnabled=r.ReadBoolean();
   foreach(var a in new[]{Tension,HistoryVotes,Ballots})for(int i=Num(r,0,a==Ballots?64:24);i>0;i--)a.Add(Num(r,0,100));
-  Counted=Ballots.Count;foreach(int v in Ballots)CountSum+=v;VoteTotal=Num(r,Counted,64);
+  Counted=Ballots.Count;foreach(int v in Ballots)CountSum+=v;VoteTotal=Num(r,Counted,64);if(r.BaseStream.Position<r.BaseStream.Length)Load30(r);
  }
 }
 }
@@ -142,7 +142,7 @@ public sealed partial class Panel {
   for(int i=0;i<6;i++)if(Btn(20+i*83,220,81,29,pages20[i],section==i?mint:slate,section==i?navy:white,13))section=i;
   if(section==4){Map20(s);return;}if(section==0){
    for(int i=0;i<5;i++){
-    int y=254+29*i,v=s.Bloc(i);
+    int y=254+29*i,v=s.Alliance==i?100:s.Bloc(i);
     Text(24,y,132,Council.Parties[i],14,i==s.Rival?gold:white,true);
     Text(156,y,128,Council.Leaders[i],13,muted);
     Text(284,y,92,Council.Priorities[i],13,white);

@@ -41,10 +41,10 @@ public sealed partial class Panel {
    if(Btn(x+293,yy+1,72,21,"Reply",navy,white,12))replying=i;
    Text(x+21,yy+22,338,a.Text,13,white,false,44);
   }
-  if(m.Replies.Count==10){Text(x+18,y+420,350,"Discussion closed at 10 comments.",14,muted);return;}
+  if(m.Replies.Count>=9){Text(x+18,y+420,350,"Thread full • last slot reserved for residents.",14,muted);return;}
   if(Btn(x+12,y+405,360,24,replying<0?"Mayor   /   Local discussion only":"Replying to #"+(replying+1)+"   /   Cancel reply",slate,gold,12))replying=-1;
   draft=GUI.TextField(new Rect(x+12,y+435,276,30),draft,80);
-  if(Btn(x+294,y+435,78,30,"Post",mint,navy,13)&&m.Comment(10,replying,draft)){
+  if(Btn(x+294,y+435,78,30,"Post",mint,navy,13)&&m.Send(s,replying,draft)){
    draft="";replying=-1;offset=Mathf.Max(0,m.Replies.Count-3);GUI.FocusControl(null);
   }
   Text(x+14,y+466,350,draft.Length+"/80   /   Simulated residents   /   Local only",12,muted,false,20);

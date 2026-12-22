@@ -5,7 +5,7 @@ namespace CivicVoice {
 public sealed partial class Council {
  public string Notice="Local record by city name. Same-name saves share a slot.";
  public string FileFor(string root){
-  return Path.Combine(root,"CivicVoice20",BitConverter.ToString(System.Text.Encoding.UTF8.GetBytes(City)).Replace("-","")+".dat");
+  return Path.Combine(root,"CivicVoice30",BitConverter.ToString(System.Text.Encoding.UTF8.GetBytes(City)).Replace("-","")+".dat");
  }
  public bool Store(string root){
   try{
@@ -27,10 +27,10 @@ public sealed partial class Council {
  static int Num(BinaryReader r,int min,int max){
   int v=r.ReadInt32();if(v<min||v>max)throw new InvalidDataException();return v;
  }
- public Council Restore(string root,bool legacy=false,bool beta=false){
+ public Council Restore(string root,bool legacy=false,bool beta=false,bool previous=false){
   try{
    string path=FileFor(root);
-   if(beta)path=path.Replace("CivicVoice20","CivicVoice11");if(legacy)path=path.Replace("CivicVoice20","CivicVoice");if(!File.Exists(path)){Notice="No record for this city yet.";return this;}
+   if(previous)path=path.Replace("CivicVoice30","CivicVoice20");if(beta)path=path.Replace("CivicVoice30","CivicVoice11");if(legacy)path=path.Replace("CivicVoice30","CivicVoice");if(!File.Exists(path)){Notice="No record for this city yet.";return this;}
    if(new FileInfo(path).Length>262144)throw new InvalidDataException();
    var c=new Council();
    using(var r=new BinaryReader(File.OpenRead(path))){

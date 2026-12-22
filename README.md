@@ -1,27 +1,28 @@
 # Voice of the Citizens
-What happens if you raise taxes, miss a deadline and refuse to answer the press? Track the fallout in Chirper, hear from residents and defend your record at the next election.
+## The Living Society | 3.0 beta 1
+This update fixes the repeated Panel.Text error when a welfare office tried to draw a rally label. The main panel now draws both locations.
 
-## The Living City | 2.0 beta 1
-Open City Hall with the default selection tool in a populated city. Let the simulation run. Choose Civic hub for the new controls or City pulse for polls, debates and emergency orders.
+## First visit
+Use a duplicate city. Enable one copy of the mod, resume the simulation and select the default tool. Open City Hall and choose Society. Today shows the Gazette, local events and election night. Use Civic hub for parties and City pulse for diagnostics.
 
-## Inside the Civic hub
-- Parties. Five parties rate parks, housing, trade, mobility and health. Gold marks the opposition leader. Three votes pass mediation. Hold a campaign rally or pledge two projects in Election.
-- Response. Follow signature drives, police liaison talks and strikes. Below 30 approval and at least 65 unrest outside campaign season, a recall can begin. Recover to 45 approval within four reviews to avert the vote.
-- Press. Answer the Gazette, announce a public meeting or release grant records during an inquiry. Watch deadlines and public trust.
-- Career. Review your title, wins, losses, unrest and vote history. In campaign years the Parties page reports early district returns from October through December. The regular election runs every four game years.
-- Map. Select a colored district center to see its report. The map plots relative positions, not district boundaries.
-- Settings. Choose Eco, Balanced or Immersive. Toggle crowds, roadblocks, Chirper and recalls. Review timing measures a single simulation review, not frame time.
+## Chirper
+Look for #CityTalk. The normal heart stays in place. Mod posts add simulated likes, Dislike and Replies. Expand a thread to answer as mayor or reply to a specific resident. Locate appears on linked district posts. City Hall > CityTalk > Discuss is the fallback. The fictional discussions are local. Ordinary game posts keep their normal controls.
 
-## On the street
-At 30 unrest, look near City Hall and a welfare office with usable sidewalks. Both share one adaptive crowd budget. A completed promise can trigger a celebration. December voting queues use the same sites, with school or postal fallback if City Hall is unavailable. Figures are animated by the mod. Voting does not reroute actual citizens. Police talks and strikes affect the political simulation and hearings, without dispatching police or changing base-game service staffing. Experimental roadblocks only target the City Hall road after a detour check.
+## Politics and neighborhoods
+- Ballots offers surveys, consultations, project referendums, resident grants, alliances and corrections to false reports. Projects affect unrest. Turn on Treasury in Impact for budget effects.
+- Locals shows annual representatives and priorities. An optional map overlay colors district labels by support. Income and land values use rotating samples. Shifts can flag displacement concerns.
+- People and Inbox show resident interests, family and friend influence, recent mayor replies, influential voices, neighborhood reports and alerts.
+- School, clinic, housing and air campaigns can escalate. Expect festivals, vigils after clusters of fires or floods, and general strikes during prolonged unrest.
 
-## Join the discussion
-Enable Chirper notifications and look for #CityTalk posts and selected replies. In City Hall open CityTalk and choose Discuss for likes, dislikes, threaded replies and mayor comments. Simulated residents have different interests. A popular post can move approval. The Gazette covers elections, strikes and scandals.
+## Streets and elections
+At 30 unrest look for sign carriers at City Hall and a welfare office with a sidewalk. These figures share an adaptive limit. Experimental closures require a detour check. Election night shows district returns during the last quarter of campaign years.
 
-## Beta limitations
-Offline tests passed. Gameplay, notifications, traffic, saves and FPS have not been verified in game. Use a duplicate save. Separate CivicVoice20 records import older automatic records. Same-name cities share a record. Treasury and migration effects are optional. Existing gallery images show earlier builds.
+## Live experiments
+Society > Live starts off each session. Enable only on a copy. Options request real resident visits and return trips, police patrols, slower transit during strikes, relocation and local crime pressure. Some effects can persist in game saves. The game controls route choice, dispatch and completion. Sign carriers are visual figures, not the visiting agents. Voting uses district scores, not physical arrivals.
 
-## Feedback
-Please include your game version, steps and the City pulse delivery status when reporting missing messages on the forum.
-## Build and check
-Run Check.ps1 in PowerShell 7 with Cities Skylines II installed. Build.ps1 also accepts -GameRoot. The tests run outside the game.
+## Performance and compatibility
+Rules changes frequency, difficulty and performance. The dashboard reports frame and review times. Separate CivicVoice30 records can import v2 automatic records. Same-name cities share a slot. Offline checks passed. Game startup, native UI layout, traffic and FPS remain unverified. Gallery images show earlier builds.
+
+Report issues in the linked forum with your game version and the first error message.
+## Build and test
+Run Check.ps1 with PowerShell 7, Node.js and Cities Skylines II installed. Build.ps1 accepts -GameRoot. Package VoiceOfTheCitizens.dll and VoiceOfTheCitizens.js together. UI30.mjs checks the Chirper extension with mock bindings. OldFixture.cs targets the previous beta and ReadFixture.cs checks the new record reader.

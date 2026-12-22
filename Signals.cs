@@ -23,7 +23,7 @@ public partial class CouncilSystem {
  void ReadAreas(Council s){
   var names=World.GetExistingSystemManaged<Game.UI.NameSystem>();
   var air=World.GetExistingSystemManaged<AirPollutionSystem>();
-  s.ClearDistricts();panel.Areas.Clear();
+  s.ClearDistricts();panel.Areas.Clear();panel.Localities.Clear();panel.Centers.Clear();
   if(zones.IsEmptyIgnoreFilter)return;
   using(var districts=zones.ToEntityArray(Allocator.Temp)){
    int count=Mathf.Min(districts.Length,64);
@@ -46,10 +46,10 @@ public partial class CouncilSystem {
     worst=Mathf.Max(worst,smog);
     string name=names==null?null:names.GetRenderedLabelName(d);
     if(string.IsNullOrWhiteSpace(name))name="District "+(j+1);
-    panel.Areas.Add(new Vector2(center.x,center.z));s.District(name.Length>36?name.Substring(0,36):name,sites[j],smog);
+    panel.Localities.Add(d);panel.Centers.Add((Vector3)center);panel.Areas.Add(new Vector2(center.x,center.z));s.District(name.Length>36?name.Substring(0,36):name,sites[j],smog);
    }
    if(worst>20&&(lastAir<=20||worst>lastAir+15))s.Signal("Clean air","Residents demand action on air pollution.",-2);
-   lastAir=worst;
+   lastAir=worst;Income30(s);
   }
  }
  void Signals(Council s,Entity e){
@@ -80,7 +80,7 @@ public partial class CouncilSystem {
   var now=clock.GetCurrentDateTime();
   tools=World.GetExistingSystemManaged<Game.Tools.ToolSystem>();Signals(s,e);s.CheckUnrest();AdjustDemand(s);
   if(s.Round%(s.Mode==0?8:4)==1||now.Year>=s.Election||s.Districts.Count==0&&!zones.IsEmptyIgnoreFilter)ReadAreas(s);
-  s.CurrentYear=now.Year;s.CountVotes(now.Month);s.CivicCycle();int prior=s.Week;int cost=s.Review(now);s.Polling=s.Campaign&&now.Month==12;LocateHall();
+  s.DisasterCount=fires30.CalculateEntityCount()+floods30.CalculateEntityCount();s.CurrentYear=now.Year;s.CountVotes(now.Month);s.SocietyReview();s.CivicCycle();int prior=s.Week;int cost=s.Review(now);s.Polling=s.Campaign&&now.Month==12;LocateHall();LiveReview30(s);
   if(cost!=0&&EntityManager.HasComponent<PlayerMoney>(e)){
    var money=EntityManager.GetComponentData<PlayerMoney>(e);
    if(!money.m_Unlimited&&money.money>5000&&money.money<int.MaxValue-5000){

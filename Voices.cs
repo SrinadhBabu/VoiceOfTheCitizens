@@ -51,7 +51,7 @@ public partial class Message {
   for(int i=0;i<pool.Length*3;i++){
    int j=((seed&65535)+speaker*11+Replies.Count*7+i*5)%(pool.Length*3);
    string line=string.Format(pool[j%pool.Length],topics[k][j/pool.Length]);
-   if(!mayor&&i<2&&Replies.Count%3==0)line="What does the plan for "+topics[k][j/pool.Length]+" mean for "+interests[speaker]+"?";if(recent!=null&&recent.Contains(line)||Replies.Exists(x=>x.Text==line))continue;
+   if(!mayor&&parent>=0&&i==0)line=(speaker%2==0?"I agree. We should protect ":"I disagree. Start with ")+topics[k][j/pool.Length]+" for "+interests[speaker]+".";else if(!mayor&&i<2&&Replies.Count%3==0)line="What does the plan for "+topics[k][j/pool.Length]+" mean for "+interests[speaker]+"?";if(recent!=null&&recent.Contains(line)||Replies.Exists(x=>x.Text==line))continue;
    if(Comment(speaker,parent,line)){if(recent!=null)recent.Add(line);return;}
   }
   if(recent!=null)Respond(speaker,parent,mayor,null);
